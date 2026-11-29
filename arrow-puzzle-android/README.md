@@ -15,10 +15,13 @@ All 1500 levels are built procedurally from a fixed seed per level and checked b
 | Three lives | Hearts pop and drain, the screen shakes, the arrow bumps and turns red, the blocker flashes |
 | Hint & Grid buttons | Hint points out the safe move that frees the most other arrows. Grid toggles alignment guides. Both settings are saved |
 | Smooth animations & touch effects | The arrow slides along its own path with a speed trail, touches leave a ripple, buttons squash when pressed, and screens fade and scale between each other |
+| Music | Calm background loop synthesized in code (`Synth.music()`), toggled in Settings |
 | Sound effects | Tap, remove (pitch rises with combos), mistake, hint, star, level complete and game over. All are synthesized in code by `audio/Synth.kt`, so there are no third-party assets |
-| Level-complete screen | Confetti physics, stars that pop in one by one, time/mistakes/hints stats, and **New Game**, Replay and Home buttons |
+| Level-complete screen | Full-screen blue sunburst with confetti, stars that pop in one by one, the finished picture on a card, a **New Game** button and a **Main** link |
 | Auto-save | Unlocked level, stars, hints and settings are saved, plus the board in progress (removed arrows and lives), so closing the app mid-level resumes exactly where you left off |
 | Responsive UI | The board scales to any screen, layouts handle edge-to-edge system bars, and level generation runs off the main thread with the next level pre-generated |
+
+The UI follows the Figma design file "Arrow Drift – UI/UX Design" (research board, style guide, components and 8 screens).
 
 ## Rules (exact)
 
@@ -49,6 +52,8 @@ app/src/main/java/com/arrowdrift/game/
     ├── components/  Board (Canvas renderer + animations), Confetti, buttons, hearts, stars
     └── screens/     Home, Level Select, Game (+ level-complete / out-of-lives overlays)
 app/src/test/.../LevelGeneratorTest.kt   Validates all 1500 levels
+app/src/test/.../ScreenshotTest.kt       Robolectric: renders every screen and plays a level end-to-end
+web/                                     Browser version of the same game (single HTML file)
 ```
 
 ## Build

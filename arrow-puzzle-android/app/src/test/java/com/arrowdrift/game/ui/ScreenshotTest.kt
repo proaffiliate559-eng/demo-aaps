@@ -2,10 +2,8 @@ package com.arrowdrift.game.ui
 
 import android.app.Application
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.arrowdrift.game.core.LevelGenerator
 import com.arrowdrift.game.core.Solver
 import com.arrowdrift.game.data.ProgressRepository
@@ -38,13 +36,16 @@ import java.io.File
 class ScreenshotTest {
 
     @get:Rule
-    val rule = createComposeRule()
+    val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val outDir = File("build/screenshots").apply { mkdirs() }
 
     private fun snap(name: String) {
         rule.waitForIdle()
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        // Software-draw the activity's view tree (captureToImage needs a real window).
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
         File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
@@ -54,7 +55,16 @@ class ScreenshotTest {
         return GameViewModel(app)
     }
 
-    private fun waitFor(vm: GameViewModel, s: Status) = rule.waitUntil(30_000) { Thread.sleep(5); vm.status == s }
+    private fun waitFor(vm: GameViewModel, s: Status) {
+        // Let the main-thread coroutine that installs the generated level run.
+        val deadline = System.currentTimeMillis() + 120_000
+        while (vm.status != s && System.currentTimeMillis() < deadline) {
+            rule.mainClock.advanceTimeBy(50)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(10)
+        }
+        assertEquals(s, vm.status)
+    }
 
     @Test
     fun tabsAndLevels() {
@@ -126,6 +136,7 @@ class ScreenshotTest {
         rule.mainClock.advanceTimeBy(900)
         assertEquals(2, vm.lives)
         repeat(2) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(700, java.util.concurrent.TimeUnit.MILLISECONDS)
             rule.runOnIdle { vm.tapArrow(blocked.id) }
             rule.mainClock.advanceTimeBy(700)
         }
