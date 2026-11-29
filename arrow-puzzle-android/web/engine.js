@@ -133,10 +133,10 @@ function shapeMask(shape, w, h, rng) {
 
 // ----- difficulty curve -----
 const CURVES = {
-  easy:   { w: [4, 7], h: [5, 9], minLen: [2, 2], maxLen: [3, 4.4], straight: [0.75, 0.6], density: [0.62, 0.86], depth: [2, 6], cand: 4, shapes: ['rect', 'rect', 'rounded', 'diamond', 'circle', 'plus', 'heart'] },
-  normal: { w: [7, 9], h: [9, 12], minLen: [2, 2], maxLen: [4.5, 6.4], straight: [0.6, 0.5], density: [0.84, 0.95], depth: [5, 10], cand: 10, shapes: SHAPES },
-  hard:   { w: [9, 11], h: [11, 14], minLen: [2, 3], maxLen: [6, 8.4], straight: [0.5, 0.42], density: [0.93, 1], depth: [9, 15], cand: 20, shapes: SHAPES },
-  expert: { w: [10, 11], h: [13, 15], minLen: [3, 3], maxLen: [8, 10.4], straight: [0.42, 0.35], density: [0.97, 1], depth: [13, 20], cand: 32, shapes: SHAPES },
+  easy:   { w: [5, 9],   h: [6, 12],  minLen: [2, 3], maxLen: [4, 9],   straight: [0.7, 0.55],  density: [0.7, 0.9],   depth: [2, 7],   cand: 4, shapes: ['rect', 'rect', 'rounded', 'diamond', 'circle', 'plus', 'heart'] },
+  normal: { w: [9, 13],  h: [12, 17], minLen: [3, 4], maxLen: [8, 15],  straight: [0.55, 0.5],  density: [0.88, 0.96], depth: [6, 12],  cand: 5, shapes: SHAPES },
+  hard:   { w: [13, 16], h: [17, 21], minLen: [4, 5], maxLen: [12, 20], straight: [0.5, 0.45],  density: [0.94, 1],    depth: [11, 17], cand: 6, shapes: SHAPES },
+  expert: { w: [16, 18], h: [21, 25], minLen: [5, 6], maxLen: [18, 28], straight: [0.45, 0.4], density: [0.97, 1],    depth: [15, 24], cand: 7, shapes: SHAPES },
 };
 const lerp = (r, t) => r[0] + (r[1] - r[0]) * t;
 
@@ -144,20 +144,30 @@ function seedFor(n) { return (Math.imul(n, 2654435761) ^ 0x5bd1e995) >>> 0; }
 
 function specFor(n) {
   if (n <= 8) {
-    return { w: 3 + Math.floor((n - 1) / 3), h: 4 + Math.floor((n - 1) / 2), minLen: 2, maxLen: 3, straight: 0.8,
+    return { w: 3 + Math.floor((n - 1) / 2), h: 4 + Math.floor((n - 1) / 2), minLen: 2, maxLen: 3 + Math.floor(n / 3), straight: 0.8,
       density: 0.55 + n * 0.03, shape: 'rect', cand: 3, target: 1 + Math.floor(n / 3) };
   }
   const tier = tierOf(n), c = CURVES[tier.key];
   const t = (n - tier.first) / (tier.last - tier.first);
   const wave = n % 10 === 0 ? 1 : n % 10 === 1 ? -1 : 0;
   const mix = mulberry32(seedFor(n) ^ 0x9e3779b9);
-  const w = Math.min(12, Math.max(3, Math.round(lerp(c.w, t) + wave * 0.6 + mix() * 0.8 - 0.4)));
-  const h = Math.min(16, Math.max(4, Math.round(lerp(c.h, t) + wave * 0.8 + mix() - 0.5)));
-  const shape = (n < 30 || mix() < 0.35) ? 'rect' : c.shapes[Math.floor(mix() * c.shapes.length)];
-  const grow = (shape === 'rect' || shape === 'rounded' || shape === 'scatter') ? 0 : 1;
+  const w = Math.min(18, Math.max(3, Math.round(lerp(c.w, t) + wave * 0.6 + mix() * 0.8 - 0.4)));
+  const h = Math.min(25, Math.max(4, Math.round(lerp(c.h, t) + wave * 0.8 + mix() - 0.5)));
+  let shape = (n < 30 || mix() < 0.35) ? 'rect' : c.shapes[Math.floor(mix() * c.shapes.length)];
+  // Silhouettes drop cells, so enlarge the box until the playable area matches a full board.
+  let W = w, H = h;
+  if (shape !== 'rect') {
+    for (let k = 0; k < 6; k++) {
+      const m = shapeMask(shape, W, H, mulberry32(1));
+      let on = 0; for (const v of m) on += v;
+      if (on >= w * h * 0.92) break;
+      if (W >= 18 && H >= 25) { if (on < w * h * 0.8) { shape = 'rounded'; W = w; H = h; } break; }
+      W = Math.min(18, W + 1); H = Math.min(25, H + 1);
+    }
+  }
   const minLen = Math.round(lerp(c.minLen, t));
   const maxLen = Math.max(minLen + 1, Math.floor(lerp(c.maxLen, t) + wave * 0.5));
-  return { w: Math.min(12, w + grow), h: Math.min(16, h + grow), minLen, maxLen, straight: lerp(c.straight, t),
+  return { w: W, h: H, targetArrows: Math.round(3 + 55 * Math.pow((n - 1) / 1499, 0.8)), minLen, maxLen, straight: lerp(c.straight, t),
     density: Math.min(1, lerp(c.density, t)), shape, cand: c.cand, target: Math.max(1, Math.round(lerp(c.depth, t) + wave * 1.5)) };
 }
 
@@ -254,7 +264,7 @@ function generateLevel(n) {
     if (!best && attempts % 25 === 0) relax++;
     const b = build(spec, rng, relax);
     if (!b) continue;
-    const score = Math.abs(b.depth - spec.target) * 10 - b.coverage * 4;
+    const score = Math.abs(b.depth - spec.target) * 8 + (spec.targetArrows ? Math.abs(b.arrows.length - spec.targetArrows) * 0.6 : 0) - b.coverage * 6;
     if (score < bestScore) { bestScore = score; best = b; }
   }
   return { number: n, w: spec.w, h: spec.h, shape: spec.shape, arrows: best.arrows, depth: best.depth };

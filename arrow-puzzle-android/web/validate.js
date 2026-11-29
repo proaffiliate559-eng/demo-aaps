@@ -37,3 +37,10 @@ for (let n = 1; n <= E.TOTAL_LEVELS; n++) {
 }
 console.log(`All ${E.TOTAL_LEVELS} levels valid, solvable and unique in ${Date.now() - t0} ms (slowest ${worst} ms)`);
 for (const [t, s] of Object.entries(stats)) console.log(t.padEnd(7), 'arrows', (s.arrows / s.n).toFixed(1), 'depth', (s.depth / s.n).toFixed(1), 'freeAtStart', (s.free / s.n).toFixed(2));
+// per-band averages to show the difficulty climbing level by level
+const E2 = require(process.argv[2]);
+for (const n of [1, 10, 50, 150, 300, 400, 550, 700, 800, 950, 1100, 1200, 1350, 1500]) {
+  const L = E2.generateLevel(n); const r = E2.solve(L.w, L.h, L.arrows);
+  const cells = L.arrows.reduce((s, a) => s + a.cells.length, 0);
+  console.log(`L${n}`.padEnd(6), `${L.w}x${L.h}`.padEnd(6), 'arrows', String(L.arrows.length).padEnd(4), 'avgLen', (cells / L.arrows.length).toFixed(1), 'depth', L.depth, 'free@start', r.initiallyFree, L.shape);
+}
