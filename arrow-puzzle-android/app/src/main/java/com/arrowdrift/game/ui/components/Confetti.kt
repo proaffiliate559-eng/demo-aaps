@@ -24,8 +24,8 @@ private class Piece(
 )
 
 private val confettiColors = listOf(
-    Color(0xFF2563EB), Color(0xFF38BDF8), Color(0xFF1E3A8A), Color(0xFFFFC23D),
-    Color(0xFF93C5FD), Color(0xFFFFFFFF), Color(0xFF60A5FA), Color(0xFFF59E0B),
+    Color(0xFFFF8FB1), Color(0xFFFFD23F), Color(0xFF7CF3C6), Color(0xFFB78BFF),
+    Color(0xFFFFFFFF), Color(0xFF8BE0FF), Color(0xFFFF9F5A), Color(0xFFA5F06B),
 )
 
 /** Physics-based confetti: two side cannons plus a gentle rain from the top. */
@@ -111,6 +111,6 @@ private fun newPiece(rnd: Random, x: Float, y: Float, vx: Float, vy: Float, sc: 
     w = (14f + rnd.nextFloat() * 12f) * sc,
     h = (22f + rnd.nextFloat() * 14f) * sc,
     color = confettiColors[rnd.nextInt(confettiColors.size)],
-    round = rnd.nextFloat() < 0.22f,
+    round = rnd.nextFloat() < 0.08f,
     wobble = rnd.nextFloat() * 6.28f,
 )

@@ -42,18 +42,23 @@ object LevelGenerator {
             attempts++
             // In the (very unlikely) case nothing valid comes out, gradually relax density.
             if (best == null && attempts % 25 == 0) relax++
+            if (attempts > 400) error("level $number could not be generated")
             val built = build(spec, rng, relax) ?: continue
-            val score = abs(built.depth - spec.targetDepth) * 10.0 - built.coverage * 4.0
+            val score = abs(built.depth - spec.targetDepth) * 8.0 +
+                (if (spec.targetArrows > 0) abs(built.arrows.size - spec.targetArrows) * 0.6 else 0.0) - built.coverage * 6.0
             if (score < bestScore) {
                 bestScore = score
                 best = built
             }
         }
         val b = best!!
-        return Level(number, spec.width, spec.height, b.arrows, b.depth, spec.shape)
+        return Level(
+            number, spec.width, spec.height, b.arrows, b.depth, spec.shape, b.mask,
+            if (spec.shape == Shape.BUNNY) Shape.bunnyHole(spec.width, spec.height) else null,
+        )
     }
 
-    private class Built(val arrows: List<Arrow>, val depth: Int, val coverage: Double)
+    private class Built(val arrows: List<Arrow>, val depth: Int, val coverage: Double, val mask: BooleanArray)
 
     private fun build(spec: LevelSpec, rng: Random, relax: Int): Built? {
         val w = spec.width
@@ -184,7 +189,7 @@ object LevelGenerator {
 
         val coverage = current.sumOf { it.length }.toDouble() / activeCells.size
         if (coverage < density * 0.85) return null
-        return Built(current, result.depth, coverage)
+        return Built(current, result.depth, coverage, mask)
     }
 
     private inline fun pickNext(

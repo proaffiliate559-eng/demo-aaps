@@ -126,6 +126,39 @@ object Synth {
         return reverb(out)
     }
 
+    /**
+     * Calm 16-second background loop: a slow four-chord pad with soft pentatonic plucks.
+     * Notes near the end are faded so the loop joins without a click.
+     */
+    fun music(): DoubleArray {
+        val bars = 4
+        val barLen = 4.0
+        val out = buffer(bars * barLen)
+        val chords = arrayOf(
+            doubleArrayOf(261.63, 329.63, 392.0), doubleArrayOf(220.0, 261.63, 329.63),
+            doubleArrayOf(174.61, 220.0, 261.63), doubleArrayOf(196.0, 246.94, 293.66),
+        )
+        val scale = doubleArrayOf(523.25, 587.33, 659.25, 783.99, 880.0, 1046.5)
+        val rnd = Random(42)
+        for (b in 0 until bars) {
+            val s0 = (b * barLen * RATE).toInt()
+            for (f in chords[b]) for (k in 0 until (barLen * RATE).toInt()) {
+                val i = s0 + k
+                if (i >= out.size) break
+                val t = k.toDouble() / RATE
+                val env = minOf(1.0, t / 0.8) * minOf(1.0, (barLen - t) / 0.9)
+                out[i] += env * 0.05 * (sin(TAU * f * t) + 0.6 * sin(TAU * f / 2 * t))
+            }
+            for (step in 0 until 16 step 2) {
+                if (rnd.nextDouble() > 0.6) continue
+                val start = b * barLen + step * 0.25
+                if (start > bars * barLen - 1.0) continue
+                bell(out, start, scale[rnd.nextInt(scale.size)], 0.05, 0.6)
+            }
+        }
+        return out
+    }
+
     private fun triangle(cycles: Double): Double {
         val p = cycles - kotlin.math.floor(cycles)
         return 4 * abs(p - 0.5) - 1

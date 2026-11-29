@@ -1,6 +1,11 @@
 package com.arrowdrift.game.core
 
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.random.Random
 
 /** Tunable generation parameters for one level. */
 data class LevelSpec(
@@ -14,102 +19,81 @@ data class LevelSpec(
     /** Fraction of playable cells that should be covered by arrows. */
     val density: Float,
     val shape: Shape,
-    /** How many candidate boards to build; the one closest to [targetDepth] wins. */
+    /** How many candidate boards to build; the one closest to the targets wins. */
     val candidates: Int,
     val targetDepth: Int,
+    /** Smoothly rising arrow count so every level is a little heavier than the last. */
+    val targetArrows: Int,
 )
 
 /**
- * Maps a level number (1..1500) to generation parameters. Within each tier the
- * board grows, arrows get longer and twistier, and the dependency chain deepens.
- * Every tenth level is a slightly bigger "challenge" board, and the level after
- * it is a gentler breather, so progression feels like waves rather than a wall.
+ * Maps a level number (1..1500) to generation parameters. Boards grow from 3x4 to
+ * 18x25, arrows get longer and the dependency chain deeper, so difficulty keeps
+ * climbing. Every tenth level is a slightly bigger "challenge" board and the one after
+ * it a breather, so progression comes in waves rather than as a wall.
  */
 object Difficulty {
+    const val MAX_W = 18
+    const val MAX_H = 25
 
-    private data class Range(val a: Float, val b: Float) {
+    private class Range(val a: Float, val b: Float) {
         fun at(t: Float) = a + (b - a) * t
     }
 
-    private class TierCurve(
-        val w: Range, val h: Range,
-        val minLen: Range, val maxLen: Range,
-        val straight: Range, val density: Range,
-        val depth: Range, val candidates: Int,
-        val shapes: List<Shape>,
+    private class Curve(
+        val w: Range, val h: Range, val minLen: Range, val maxLen: Range,
+        val straight: Range, val density: Range, val depth: Range,
+        val candidates: Int, val shapes: List<Shape>,
     )
 
     private val curves = mapOf(
-        Tier.EASY to TierCurve(
-            w = Range(4f, 7f), h = Range(5f, 9f),
-            minLen = Range(2f, 2f), maxLen = Range(3f, 4.4f),
-            straight = Range(0.75f, 0.6f), density = Range(0.62f, 0.86f),
-            depth = Range(2f, 6f), candidates = 4,
-            shapes = listOf(Shape.RECT, Shape.RECT, Shape.ROUNDED, Shape.DIAMOND, Shape.CIRCLE, Shape.PLUS, Shape.HEART),
-        ),
-        Tier.NORMAL to TierCurve(
-            w = Range(7f, 9f), h = Range(9f, 12f),
-            minLen = Range(2f, 2f), maxLen = Range(4.5f, 6.4f),
-            straight = Range(0.6f, 0.5f), density = Range(0.84f, 0.95f),
-            depth = Range(5f, 10f), candidates = 10,
-            shapes = Shape.entries.toList(),
-        ),
-        Tier.HARD to TierCurve(
-            w = Range(9f, 11f), h = Range(11f, 14f),
-            minLen = Range(2f, 3f), maxLen = Range(6f, 8.4f),
-            straight = Range(0.5f, 0.42f), density = Range(0.93f, 1f),
-            depth = Range(9f, 15f), candidates = 20,
-            shapes = Shape.entries.toList(),
-        ),
-        Tier.EXPERT to TierCurve(
-            w = Range(11f, 12f), h = Range(14f, 16f),
-            minLen = Range(3f, 3f), maxLen = Range(8f, 10.4f),
-            straight = Range(0.42f, 0.35f), density = Range(0.97f, 1f),
-            depth = Range(13f, 20f), candidates = 32,
-            shapes = Shape.entries.toList(),
-        ),
+        Tier.EASY to Curve(Range(5f, 9f), Range(6f, 12f), Range(2f, 3f), Range(4f, 9f), Range(0.7f, 0.55f), Range(0.8f, 0.94f), Range(2f, 7f), 4, Shape.EASY_PICTURES),
+        Tier.NORMAL to Curve(Range(9f, 13f), Range(12f, 17f), Range(3f, 4f), Range(8f, 15f), Range(0.55f, 0.5f), Range(0.88f, 0.96f), Range(6f, 12f), 5, Shape.PICTURES),
+        Tier.HARD to Curve(Range(13f, 16f), Range(17f, 21f), Range(4f, 5f), Range(12f, 20f), Range(0.5f, 0.45f), Range(0.94f, 1f), Range(11f, 17f), 6, Shape.PICTURES),
+        Tier.EXPERT to Curve(Range(16f, 18f), Range(21f, 25f), Range(5f, 6f), Range(18f, 28f), Range(0.45f, 0.4f), Range(0.97f, 1f), Range(15f, 24f), 7, Shape.PICTURES),
     )
 
     fun specFor(number: Int, seed: Long): LevelSpec {
         require(number in 1..Level.TOTAL_LEVELS)
+        if (number <= 8) {
+            // Tutorial ramp: tiny boards that teach "clear lane = free arrow".
+            return LevelSpec(
+                number, 3 + (number - 1) / 2, 4 + (number - 1) / 2, 2, 3 + number / 3, 0.8f,
+                0.55f + number * 0.03f, Shape.RECT, candidates = 3, targetDepth = 1 + number / 3, targetArrows = 0,
+            )
+        }
         val tier = Tier.forLevel(number)
         val c = curves.getValue(tier)
         val t = (number - tier.firstLevel).toFloat() / (tier.count - 1)
-        val wave = when (number % 10) {
-            0 -> 1     // challenge
-            1 -> -1    // breather
-            else -> 0
-        }
-        val mix = kotlin.random.Random(seed xor 0x5DEECE66DL)
+        val wave = when (number % 10) { 0 -> 1; 1 -> -1; else -> 0 }
+        val mix = Random(seed xor 0x9E3779B9L)
+        val w = (c.w.at(t) + wave * 0.6f + mix.nextFloat() * 0.8f - 0.4f).roundToInt().coerceIn(3, MAX_W)
+        val h = (c.h.at(t) + wave * 0.8f + mix.nextFloat() - 0.5f).roundToInt().coerceIn(4, MAX_H)
+        var shape = if (number < 12 || mix.nextFloat() < 0.18f) Shape.RECT else c.shapes[mix.nextInt(c.shapes.size)]
 
-        // Tutorial ramp for the very first levels.
-        if (number <= 8) {
-            val w = 3 + (number - 1) / 3
-            val h = 4 + (number - 1) / 2
-            return LevelSpec(
-                number, w, h, 2, 3, 0.8f, 0.55f + number * 0.03f, Shape.RECT,
-                candidates = 3, targetDepth = 1 + number / 3,
-            )
+        // Silhouettes drop cells, so enlarge the box until the playable area matches a full board.
+        var bw = w
+        var bh = h
+        if (shape != Shape.RECT) {
+            for (k in 0 until 6) {
+                val on = shape.mask(bw, bh, Random(1)).count { it }
+                if (on >= w * h * 0.92) break
+                if (bw >= MAX_W && bh >= MAX_H) {
+                    if (on < w * h * 0.8) { shape = Shape.ROUNDED; bw = w; bh = h }
+                    break
+                }
+                bw = min(MAX_W, bw + 1)
+                bh = min(MAX_H, bh + 1)
+            }
         }
-
-        val w = (c.w.at(t) + wave * 0.6f + mix.nextFloat() * 0.8f - 0.4f).roundToInt().coerceIn(3, 12)
-        val h = (c.h.at(t) + wave * 0.8f + mix.nextFloat() * 1.0f - 0.5f).roundToInt().coerceIn(4, 16)
-        val shape = if (number < 30 || mix.nextFloat() < 0.35f) Shape.RECT else c.shapes[mix.nextInt(c.shapes.size)]
-        // Non-rectangular silhouettes lose cells, so compensate with a slightly larger box.
-        val grow = if (shape == Shape.RECT || shape == Shape.ROUNDED || shape == Shape.SCATTER) 0 else 1
         val minLen = c.minLen.at(t).roundToInt()
-        val maxLen = maxOf(minLen + 1, (c.maxLen.at(t) + wave * 0.5f).toInt())
+        val maxLen = max(minLen + 1, floor(c.maxLen.at(t) + wave * 0.5f).toInt())
         return LevelSpec(
-            number = number,
-            width = (w + grow).coerceAtMost(12),
-            height = (h + grow).coerceAtMost(16),
-            minLen = minLen,
-            maxLen = maxLen,
-            straightness = c.straight.at(t),
-            density = c.density.at(t).coerceAtMost(1f),
-            shape = shape,
+            number = number, width = bw, height = bh, minLen = minLen, maxLen = maxLen,
+            straightness = c.straight.at(t), density = min(1f, c.density.at(t)), shape = shape,
             candidates = c.candidates,
-            targetDepth = (c.depth.at(t) + wave * 1.5f).roundToInt().coerceAtLeast(1),
+            targetDepth = max(1, (c.depth.at(t) + wave * 1.5f).roundToInt()),
+            targetArrows = (3 + 55 * ((number - 1) / 1499.0).pow(0.8)).roundToInt(),
         )
     }
 }

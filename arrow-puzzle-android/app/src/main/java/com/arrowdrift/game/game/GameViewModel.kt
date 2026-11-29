@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.arrowdrift.game.audio.Haptic
+import com.arrowdrift.game.audio.MusicPlayer
 import com.arrowdrift.game.audio.Sfx
 import com.arrowdrift.game.audio.SoundManager
 import com.arrowdrift.game.core.Level
@@ -23,15 +24,19 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen { HOME, LEVELS, GAME }
+/** Top-level destinations. HOME and PROFILE are the two bottom-bar tabs. */
+enum class Screen { HOME, PROFILE, LEVELS, GAME }
 
-enum class Status { LOADING, PLAYING, WON, LOST }
+/** INTRO = the level preview card is showing and taps on the board are ignored. */
+enum class Status { LOADING, INTRO, PLAYING, WON, LOST }
 
 /** One-shot animation events for the board. */
 sealed interface BoardEvent {
     data class Exit(val arrowId: Int, val freeCells: Int) : BoardEvent
     data class Bump(val arrowId: Int, val freeCells: Int, val blockerId: Int) : BoardEvent
 }
+
+data class Toast(val text: String, val error: Boolean, val id: Long = System.nanoTime())
 
 const val MAX_LIVES = 3
 
@@ -42,6 +47,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         it.soundEnabled = repo.soundOn
         it.hapticsEnabled = repo.hapticsOn
     }
+    private val music = MusicPlayer(app)
 
     // ---- app-level state -----------------------------------------------------------------
     var screen by mutableStateOf(Screen.HOME)
@@ -49,6 +55,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     var soundOn by mutableStateOf(repo.soundOn)
         private set
     var hapticsOn by mutableStateOf(repo.hapticsOn)
+        private set
+    var musicOn by mutableStateOf(repo.musicOn)
         private set
     var gridOn by mutableStateOf(repo.gridOn)
         private set
@@ -59,6 +67,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     var currentLevel by mutableIntStateOf(repo.currentLevel)
         private set
     var stars by mutableStateOf(repo.stars())
+        private set
+    var totalMistakes by mutableIntStateOf(repo.totalMistakes)
         private set
 
     // ---- current game ----------------------------------------------------------------------
@@ -76,10 +86,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var mistakes by mutableIntStateOf(0)
         private set
-    var elapsedMs by mutableStateOf(0L)
-        private set
-    /** Lives at the moment a heart was lost, so the UI can animate the breaking heart. */
     var lifeLostTick by mutableIntStateOf(0)
+        private set
+    var toast by mutableStateOf<Toast?>(null)
         private set
 
     private val _events = MutableSharedFlow<BoardEvent>(extraBufferCapacity = 32)
@@ -89,13 +98,31 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var combo = 0
     private var lastRemoveAt = 0L
     private var startedAt = 0L
+    private var elapsedMs = 0L
     private var loadJob: Job? = null
+    private var toastJob: Job? = null
+
+    /** Level shown on Home's "Up next" card, generated in the background. */
+    var upNext by mutableStateOf<Level?>(null)
+        private set
+
+    init {
+        refreshUpNext()
+    }
+
+    private fun refreshUpNext() {
+        val n = currentLevel
+        viewModelScope.launch {
+            upNext = withContext(Dispatchers.Default) { LevelGenerator.level(n) }
+        }
+    }
 
     // ---- navigation ---------------------------------------------------------------------
     fun navigate(to: Screen) {
         sound.play(Sfx.CLICK)
-        screen = to
         if (to != Screen.GAME) pauseClock()
+        if (to == Screen.HOME) refreshUpNext()
+        screen = to
     }
 
     fun playCurrent() = openLevel(currentLevel)
@@ -115,8 +142,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun nextLevel() {
         sound.play(Sfx.CLICK)
-        val next = (levelNumber + 1).coerceAtMost(Level.TOTAL_LEVELS)
-        load(next, resume = true)
+        load((levelNumber + 1).coerceAtMost(Level.TOTAL_LEVELS), resume = true)
+    }
+
+    /** Dismisses the preview card and starts the clock. */
+    fun startLevel() {
+        if (status != Status.INTRO) return
+        sound.play(Sfx.CLICK)
+        status = Status.PLAYING
+        startedAt = System.currentTimeMillis()
     }
 
     private fun load(number: Int, resume: Boolean) {
@@ -126,6 +160,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         repo.currentLevel = number
         status = Status.LOADING
         hintArrow = null
+        toast = null
         bumping.clear()
         combo = 0
         loadJob = viewModelScope.launch {
@@ -136,9 +171,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             lives = saved?.lives ?: MAX_LIVES
             mistakes = MAX_LIVES - lives
             elapsedMs = 0L
-            startedAt = System.currentTimeMillis()
-            status = Status.PLAYING
-            // Warm the cache for the next board so "New Game" is instant.
+            // A fresh board shows the picture preview first; a resumed one goes straight to play.
+            if (removed.isEmpty()) {
+                status = Status.INTRO
+                startedAt = 0L
+            } else {
+                status = Status.PLAYING
+                startedAt = System.currentTimeMillis()
+            }
             if (number < Level.TOTAL_LEVELS) launch(Dispatchers.Default) { LevelGenerator.level(number + 1) }
         }
     }
@@ -151,12 +191,26 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onResume() {
-        if (status == Status.PLAYING && startedAt == 0L) startedAt = System.currentTimeMillis()
+        if (status == Status.PLAYING && startedAt == 0L && screen == Screen.GAME) startedAt = System.currentTimeMillis()
+        music.setPlaying(musicOn)
     }
 
-    fun onPause() = pauseClock()
+    fun onPause() {
+        pauseClock()
+        music.setPlaying(false)
+    }
 
     fun totalElapsed(): Long = elapsedMs + if (startedAt > 0) System.currentTimeMillis() - startedAt else 0
+
+    private fun showToast(text: String, error: Boolean) {
+        val t = Toast(text, error)
+        toast = t
+        toastJob?.cancel()
+        toastJob = viewModelScope.launch {
+            delay(1800)
+            if (toast?.id == t.id) toast = null
+        }
+    }
 
     // ---- gameplay -----------------------------------------------------------------------
     fun tapArrow(id: Int) {
@@ -175,15 +229,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             sound.play(Sfx.REMOVE, 1f + combo * 0.06f)
             sound.vibrate(Haptic.LIGHT)
             _events.tryEmit(BoardEvent.Exit(id, lane.freeCells))
-            if (removed.size == lvl.arrows.size) {
-                win()
-            } else {
-                repo.saveRun(SavedRun(levelNumber, removed, lives))
-            }
+            if (removed.size == lvl.arrows.size) win() else repo.saveRun(SavedRun(levelNumber, removed, lives))
         } else {
             bumping += id
             lives -= 1
             mistakes += 1
+            totalMistakes += 1
+            repo.totalMistakes = totalMistakes
             lifeLostTick++
             combo = 0
             sound.play(Sfx.TAP)
@@ -197,12 +249,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             if (lives <= 0) {
                 repo.clearRun()
                 status = Status.LOST
+                toast = null
                 pauseClock()
                 viewModelScope.launch {
                     delay(700)
                     sound.play(Sfx.GAME_OVER)
                 }
             } else {
+                showToast("Blocked! That arrow crashed. −1 heart", error = true)
                 repo.saveRun(SavedRun(levelNumber, removed, lives))
             }
         }
@@ -212,6 +266,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         pauseClock()
         status = Status.WON
         hintArrow = null
+        toast = null
         repo.recordCompletion(levelNumber, lives)
         repo.hints = repo.hints + 1
         hints = repo.hints
@@ -221,7 +276,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         currentLevel = next
         repo.currentLevel = next
         viewModelScope.launch {
-            delay(450)
+            delay(650)
             sound.play(Sfx.COMPLETE)
             sound.vibrate(Haptic.SUCCESS)
         }
@@ -229,24 +284,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun useHint() {
         val lvl = level ?: return
-        if (status != Status.PLAYING) return
-        if (hintArrow != null) return
+        if (status != Status.PLAYING || hintArrow != null) return
         if (hints <= 0) {
             sound.play(Sfx.MISTAKE, 1.4f)
+            showToast("No hints left. Clear a level to earn one.", error = false)
             return
         }
-        // Any free arrow is a safe move (removal never blocks anything), but prefer the
-        // one that unblocks the most others so the hint feels genuinely helpful.
+        // Any free arrow is safe (removing never blocks anything); pick the one that frees the most.
         val free = Solver.freeArrows(lvl, removed)
         if (free.isEmpty()) return
-        val best = free.maxBy { candidate ->
-            Solver.freeArrows(lvl, removed + candidate).size
-        }
-        hintArrow = best
+        hintArrow = free.maxBy { Solver.freeArrows(lvl, removed + it).size }
         hints -= 1
         repo.hints = hints
         sound.play(Sfx.HINT)
         sound.vibrate(Haptic.LIGHT)
+        showToast("Hint: the glowing arrow can slide out now", error = false)
     }
 
     fun toggleGrid() {
@@ -270,9 +322,28 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         sound.vibrate(Haptic.LIGHT)
     }
 
+    fun toggleMusic() {
+        musicOn = !musicOn
+        repo.musicOn = musicOn
+        music.setPlaying(musicOn)
+        sound.play(Sfx.CLICK)
+    }
+
+    fun resetProgress() {
+        repo.resetProgress()
+        hints = repo.hints
+        unlockedLevel = repo.unlockedLevel
+        currentLevel = repo.currentLevel
+        stars = repo.stars()
+        totalMistakes = 0
+        sound.play(Sfx.CLICK)
+        refreshUpNext()
+    }
+
     fun playStarSound(index: Int) = sound.play(Sfx.STAR, 1f + index * 0.12f)
 
     override fun onCleared() {
         sound.release()
+        music.release()
     }
 }

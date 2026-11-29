@@ -8,12 +8,14 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.arrowdrift.game.core.LevelGenerator
 import com.arrowdrift.game.core.Solver
+import com.arrowdrift.game.data.ProgressRepository
 import com.arrowdrift.game.game.GameViewModel
 import com.arrowdrift.game.game.Screen
 import com.arrowdrift.game.game.Status
 import com.arrowdrift.game.ui.screens.GameScreen
 import com.arrowdrift.game.ui.screens.HomeScreen
 import com.arrowdrift.game.ui.screens.LevelSelectScreen
+import com.arrowdrift.game.ui.screens.ProfileScreen
 import com.arrowdrift.game.ui.theme.ArrowDriftTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -26,13 +28,13 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Renders the real screens off-device (Robolectric native graphics) and also plays a
- * level end-to-end through the ViewModel: solve, mistakes, lives, win, unlock and save.
- * PNGs land in app/build/screenshots for visual review.
+ * Renders the real Compose screens off-device and plays levels end-to-end through the
+ * ViewModel (preview → solve → win → unlock; crashes → out of hearts).
+ * PNGs are written to app/build/screenshots for visual review.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xxhdpi")
 class ScreenshotTest {
 
     @get:Rule
@@ -46,88 +48,89 @@ class ScreenshotTest {
         File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun newVm(): GameViewModel = GameViewModel(RuntimeEnvironment.getApplication() as Application)
+    private fun vm(unlockAll: Boolean = false): GameViewModel {
+        val app = RuntimeEnvironment.getApplication() as Application
+        if (unlockAll) ProgressRepository(app).unlockedLevel = 1500
+        return GameViewModel(app)
+    }
 
-    private fun waitPlaying(vm: GameViewModel) {
-        rule.waitUntil(20_000) {
-            Thread.sleep(5)
-            vm.status == Status.PLAYING
+    private fun waitFor(vm: GameViewModel, s: Status) = rule.waitUntil(30_000) { Thread.sleep(5); vm.status == s }
+
+    @Test
+    fun tabsAndLevels() {
+        val vm = vm()
+        rule.setContent {
+            ArrowDriftTheme {
+                when (vm.screen) {
+                    Screen.PROFILE -> ProfileScreen(vm)
+                    Screen.LEVELS -> LevelSelectScreen(vm)
+                    else -> HomeScreen(vm)
+                }
+            }
         }
-    }
-
-    @Test
-    fun homeAndLevels() {
-        val vm = newVm()
-        rule.setContent { ArrowDriftTheme { if (vm.screen == Screen.LEVELS) LevelSelectScreen(vm) else HomeScreen(vm) } }
-        rule.mainClock.advanceTimeBy(1500)
-        snap("01_home")
-        rule.runOnIdle { vm.navigate(Screen.LEVELS) }
+        rule.waitUntil(30_000) { Thread.sleep(5); vm.upNext != null }
         rule.mainClock.advanceTimeBy(800)
-        snap("02_levels")
+        snap("01_home")
+        rule.runOnIdle { vm.navigate(Screen.PROFILE) }
+        rule.mainClock.advanceTimeBy(600)
+        snap("02_profile")
+        rule.runOnIdle { vm.navigate(Screen.LEVELS) }
+        rule.mainClock.advanceTimeBy(600)
+        snap("03_levels")
     }
 
     @Test
-    fun gameplayFlow() {
-        val vm = newVm()
+    fun previewPlayAndWin() {
+        val vm = vm()
         rule.mainClock.autoAdvance = false
         rule.setContent { ArrowDriftTheme { GameScreen(vm) } }
         rule.runOnIdle { vm.openLevel(1) }
-        waitPlaying(vm)
-        rule.mainClock.advanceTimeBy(1200)
-        snap("03_level1")
-
-        // Win level 1 by following the solver.
-        val l1 = LevelGenerator.level(1)
-        for (id in Solver.solve(l1).order) {
+        waitFor(vm, Status.INTRO)
+        rule.mainClock.advanceTimeBy(900)
+        snap("04_preview")
+        rule.runOnIdle { vm.startLevel() }
+        for (id in Solver.solve(LevelGenerator.level(1)).order) {
             rule.runOnIdle { vm.tapArrow(id) }
             rule.mainClock.advanceTimeBy(900)
         }
         assertEquals(Status.WON, vm.status)
-        rule.mainClock.advanceTimeBy(1700)
-        snap("04_level_complete")
+        rule.mainClock.advanceTimeBy(2200)
+        snap("07_level_completed")
         assertEquals(2, vm.unlockedLevel)
         assertEquals(3, vm.stars[0])
-
-        // The next level unlocks and opens.
-        rule.runOnIdle { vm.openLevel(2) }
-        waitPlaying(vm)
-        rule.mainClock.advanceTimeBy(1000)
-        snap("05_level2")
     }
 
     @Test
-    fun hardBoardWithHintGridAndMistake() {
-        com.arrowdrift.game.data.ProgressRepository(RuntimeEnvironment.getApplication()).unlockedLevel = 1500
-        val vm = newVm()
+    fun hintCrashAndOutOfHearts() {
+        val vm = vm(unlockAll = true)
         rule.mainClock.autoAdvance = false
         rule.setContent { ArrowDriftTheme { GameScreen(vm) } }
-        for ((n, name) in listOf(420 to "06_normal_420", 860 to "07_hard_860", 1450 to "08_expert_1450")) {
-            rule.runOnIdle { vm.openLevel(n) }
-            waitPlaying(vm)
-            rule.mainClock.advanceTimeBy(1200)
-            if (n == 860) {
-                rule.runOnIdle { if (!vm.gridOn) vm.toggleGrid() }
-                rule.runOnIdle { vm.useHint() }
-                val lvl = vm.level!!
-                val blocked = lvl.arrows.first { it.id !in Solver.freeArrows(lvl, emptySet()) }
-                rule.runOnIdle { vm.tapArrow(blocked.id) }
-                rule.mainClock.advanceTimeBy(120)
-                snap("${name}_bump")
-                rule.mainClock.advanceTimeBy(900)
-                assertEquals(2, vm.lives)
-            }
-            snap(name)
-            rule.runOnIdle { if (vm.gridOn) vm.toggleGrid() }
-        }
-        // Run out of lives.
+        rule.runOnIdle { vm.openLevel(906) }
+        waitFor(vm, Status.INTRO)
+        rule.runOnIdle { vm.startLevel() }
         val lvl = vm.level!!
-        val blocked = lvl.arrows.first { it.id !in Solver.freeArrows(lvl, vm.removed) }
-        repeat(3) {
+        // Clear a few arrows, then ask for a hint.
+        for (id in Solver.solve(lvl).order.take(8)) {
+            rule.runOnIdle { vm.tapArrow(id) }
+            rule.mainClock.advanceTimeBy(900)
+        }
+        rule.runOnIdle { vm.useHint() }
+        rule.mainClock.advanceTimeBy(1000)
+        snap("05_gameplay_hint")
+
+        rule.runOnIdle { vm.toggleGrid() }
+        val blocked = lvl.arrows.first { it.id !in vm.removed && it.id !in Solver.freeArrows(lvl, vm.removed) }
+        rule.runOnIdle { vm.tapArrow(blocked.id) }
+        rule.mainClock.advanceTimeBy(140)
+        snap("06_gameplay_crash")
+        rule.mainClock.advanceTimeBy(900)
+        assertEquals(2, vm.lives)
+        repeat(2) {
             rule.runOnIdle { vm.tapArrow(blocked.id) }
             rule.mainClock.advanceTimeBy(700)
         }
         assertEquals(Status.LOST, vm.status)
         rule.mainClock.advanceTimeBy(1500)
-        snap("09_out_of_lives")
+        snap("08_out_of_hearts")
     }
 }

@@ -36,6 +36,24 @@ class ProgressRepository(context: Context) {
         get() = prefs.getBoolean(KEY_HAPTICS, true)
         set(v) = prefs.edit().putBoolean(KEY_HAPTICS, v).apply()
 
+    var musicOn: Boolean
+        get() = prefs.getBoolean(KEY_MUSIC, true)
+        set(v) = prefs.edit().putBoolean(KEY_MUSIC, v).apply()
+
+    /** Lifetime number of crashes, shown on the Profile screen. */
+    var totalMistakes: Int
+        get() = prefs.getInt(KEY_MISTAKES, 0)
+        set(v) = prefs.edit().putInt(KEY_MISTAKES, v).apply()
+
+    /** Wipes level progress but keeps the player's sound, vibration and music choices. */
+    fun resetProgress() {
+        prefs.edit()
+            .remove(KEY_UNLOCKED).remove(KEY_CURRENT).remove(KEY_STARS).remove(KEY_COMPLETED)
+            .remove(KEY_MISTAKES).remove(KEY_RUN_LEVEL).remove(KEY_RUN_REMOVED).remove(KEY_RUN_LIVES)
+            .putInt(KEY_HINTS, STARTING_HINTS)
+            .apply()
+    }
+
     var gridOn: Boolean
         get() = prefs.getBoolean(KEY_GRID, false)
         set(v) = prefs.edit().putBoolean(KEY_GRID, v).apply()
@@ -85,7 +103,7 @@ class ProgressRepository(context: Context) {
     }
 
     companion object {
-        const val STARTING_HINTS = 5
+        const val STARTING_HINTS = 3
         const val MAX_HINTS = 99
         private const val KEY_UNLOCKED = "unlocked"
         private const val KEY_CURRENT = "current"
@@ -93,6 +111,8 @@ class ProgressRepository(context: Context) {
         private const val KEY_SOUND = "sound"
         private const val KEY_HAPTICS = "haptics"
         private const val KEY_GRID = "grid"
+        private const val KEY_MUSIC = "music"
+        private const val KEY_MISTAKES = "mistakes_total"
         private const val KEY_STARS = "stars"
         private const val KEY_COMPLETED = "completed_total"
         private const val KEY_RUN_LEVEL = "run_level"

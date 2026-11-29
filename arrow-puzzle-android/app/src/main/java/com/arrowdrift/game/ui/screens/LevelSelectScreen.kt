@@ -3,7 +3,6 @@ package com.arrowdrift.game.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -17,19 +16,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,11 +41,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.arrowdrift.game.audio.Sfx
+import com.arrowdrift.game.core.Level
 import com.arrowdrift.game.core.Tier
 import com.arrowdrift.game.game.GameViewModel
 import com.arrowdrift.game.game.Screen
-import com.arrowdrift.game.ui.components.RoundIconButton
+import com.arrowdrift.game.ui.components.BackButton
 import com.arrowdrift.game.ui.components.StarsRow
+import com.arrowdrift.game.ui.components.TabBar
 import com.arrowdrift.game.ui.components.pressScale
 import com.arrowdrift.game.ui.theme.Palette
 
@@ -58,115 +57,72 @@ fun LevelSelectScreen(vm: GameViewModel) {
     BackHandler { vm.navigate(Screen.HOME) }
     var tier by rememberSaveable { mutableStateOf(Tier.forLevel(vm.currentLevel)) }
     val gridState = rememberLazyGridState()
-
     LaunchedEffect(tier) {
         val target = if (vm.currentLevel in tier.firstLevel..tier.lastLevel) vm.currentLevel - tier.firstLevel else 0
         gridState.scrollToItem((target - 10).coerceAtLeast(0))
     }
-
-    Box(Modifier.fillMaxSize().background(Palette.background)) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = { vm.navigate(Screen.HOME) })
-                Spacer(Modifier.width(14.dp))
+    Column(Modifier.fillMaxSize().background(Color.White)) {
+        Column(Modifier.weight(1f).fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp)) {
+                BackButton(onClick = { vm.navigate(Screen.HOME) })
                 Column {
-                    Text("Levels", style = MaterialTheme.typography.headlineMedium, color = Palette.Navy)
-                    Text(
-                        "${vm.stars.count { it > 0 }} of 1500 cleared",
-                        style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
-                    )
+                    Text("All Levels", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
+                    Text("${vm.stars.count { it > 0 }} of ${Level.TOTAL_LEVELS} cleared", fontSize = 13.sp, color = Palette.Muted)
                 }
             }
-            // Tier selector.
-            Row(
-                Modifier
-                    .padding(horizontal = 20.dp)
-                    .fillMaxWidth()
-                    .background(Color.White, RoundedCornerShape(50))
-                    .border(1.dp, Palette.Line, RoundedCornerShape(50))
-                    .padding(4.dp),
-            ) {
+            Row(Modifier.fillMaxWidth().background(Palette.Pale, RoundedCornerShape(16.dp)).padding(4.dp)) {
                 Tier.entries.forEach { t ->
                     val selected = t == tier
-                    val bg by animateColorAsState(if (selected) Palette.tier(t) else Color.Transparent, label = "tab")
+                    val bg by animateColorAsState(if (selected) Color.White else Color.Transparent, label = "tab")
                     Box(
-                        Modifier
-                            .weight(1f)
-                            .height(40.dp)
-                            .background(bg, RoundedCornerShape(50))
+                        Modifier.weight(1f).height(40.dp)
+                            .then(if (selected) Modifier.shadow(4.dp, RoundedCornerShape(12.dp)) else Modifier)
+                            .background(bg, RoundedCornerShape(12.dp))
                             .clickable(remember { MutableInteractionSource() }, null) {
-                                if (tier != t) {
-                                    tier = t
-                                    vm.sound.play(com.arrowdrift.game.audio.Sfx.CLICK)
-                                }
+                                if (tier != t) { tier = t; vm.sound.play(Sfx.CLICK) }
                             },
                         contentAlignment = Alignment.Center,
-                    ) {
-                        Text(t.label, color = if (selected) Color.White else Palette.Ink, style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp))
-                    }
+                    ) { Text(t.label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (selected) Palette.Ink else Palette.Muted) }
                 }
             }
-            Spacer(Modifier.height(6.dp))
             Text(
-                "Levels ${tier.firstLevel}–${tier.lastLevel}",
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
-                style = MaterialTheme.typography.labelMedium, color = Palette.Muted,
+                "LEVELS ${tier.firstLevel}–${tier.lastLevel}",
+                fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Palette.Muted,
+                modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 8.dp),
             )
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(64.dp),
-                state = gridState,
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp, top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                columns = GridCells.Adaptive(60.dp), state = gridState,
+                contentPadding = PaddingValues(bottom = 18.dp, top = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items((tier.firstLevel..tier.lastLevel).toList(), key = { it }) { n ->
-                    LevelTile(
-                        number = n,
-                        stars = vm.stars[n - 1],
-                        locked = n > vm.unlockedLevel,
-                        current = n == vm.currentLevel,
-                        accent = Palette.tier(tier),
-                        onClick = { vm.openLevel(n) },
-                    )
+                    LevelTile(n, vm.stars[n - 1], locked = n > vm.unlockedLevel, current = n == vm.currentLevel) { vm.openLevel(n) }
                 }
             }
         }
+        TabBar(homeSelected = true, onHome = { vm.navigate(Screen.HOME) }, onProfile = { vm.navigate(Screen.PROFILE) })
     }
 }
 
 @Composable
-private fun LevelTile(number: Int, stars: Int, locked: Boolean, current: Boolean, accent: Color, onClick: () -> Unit) {
+private fun LevelTile(number: Int, stars: Int, locked: Boolean, current: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(18.dp)
-    val bg = when {
-        current -> accent
-        locked -> Color(0xFFEFF3FB)
-        else -> Color.White
-    }
+    val shape = RoundedCornerShape(16.dp)
     Box(
         Modifier
             .pressScale(interaction)
-            .aspectRatio(0.9f)
-            .then(if (!locked) Modifier.shadow(if (current) 10.dp else 4.dp, shape, ambientColor = accent.copy(alpha = 0.4f), spotColor = accent.copy(alpha = 0.4f)) else Modifier)
-            .background(bg, shape)
-            .border(1.dp, if (current) Color.Transparent else Palette.Line, shape)
+            .aspectRatio(0.94f)
+            .then(if (current) Modifier.shadow(10.dp, shape, ambientColor = Palette.Blue, spotColor = Palette.Blue) else Modifier)
+            .background(if (current) Palette.Blue else if (locked) Color(0xFFF6F8FB) else Palette.Pale, shape)
             .clickable(interaction, null, enabled = !locked, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (locked) {
-            Icon(Icons.Rounded.Lock, "Locked", tint = Palette.Dot, modifier = Modifier.size(20.dp))
-        } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    "$number",
-                    color = if (current) Color.White else Palette.Navy,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = if (number >= 1000) 15.sp else 17.sp,
-                )
-                Spacer(Modifier.height(4.dp))
-                StarsRow(stars, size = 11.dp)
-            }
+        if (locked) Icon(Icons.Outlined.Lock, "Locked", tint = Color(0xFFC7CFDC), modifier = Modifier.size(20.dp))
+        else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("$number", fontSize = if (number >= 1000) 15.sp else 16.sp, fontWeight = FontWeight.Bold, color = if (current) Color.White else Palette.Ink)
+            Spacer(Modifier.height(3.dp))
+            StarsRow(stars, size = 10.dp, emptyColor = if (current) Color(0xFF5D9BFF) else Color(0xFFD7DEEA))
         }
     }
 }

@@ -1,7 +1,9 @@
 package com.arrowdrift.game.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -18,11 +20,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,11 +44,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -58,22 +70,15 @@ fun Modifier.pressScale(interaction: MutableInteractionSource): Modifier {
 }
 
 @Composable
-fun PrimaryButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    height: Dp = 60.dp,
-) {
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, height: Dp = 58.dp) {
     val interaction = remember { MutableInteractionSource() }
     Box(
-        modifier = modifier
+        modifier
             .pressScale(interaction)
             .height(height)
-            .shadow(14.dp, RoundedCornerShape(height / 2), ambientColor = Palette.Blue, spotColor = Palette.Blue)
+            .shadow(16.dp, RoundedCornerShape(height / 2), ambientColor = Palette.BlueDeep, spotColor = Palette.BlueDeep)
             .background(Palette.primaryButton, RoundedCornerShape(height / 2))
-            .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(height / 2))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .clickable(interaction, null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -81,28 +86,20 @@ fun PrimaryButton(
                 Icon(icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(10.dp))
             }
-            Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontSize = 19.sp))
+            Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontSize = 18.sp))
         }
     }
 }
 
 @Composable
-fun SecondaryButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    height: Dp = 54.dp,
-) {
+fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, height: Dp = 54.dp) {
     val interaction = remember { MutableInteractionSource() }
     Box(
-        modifier = modifier
+        modifier
             .pressScale(interaction)
             .height(height)
-            .shadow(6.dp, RoundedCornerShape(height / 2), ambientColor = Palette.Blue.copy(alpha = 0.4f), spotColor = Palette.Blue.copy(alpha = 0.4f))
-            .background(Color.White, RoundedCornerShape(height / 2))
-            .border(1.5.dp, Palette.Line, RoundedCornerShape(height / 2))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .background(Palette.Pale, RoundedCornerShape(height / 2))
+            .clickable(interaction, null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -110,79 +107,92 @@ fun SecondaryButton(
                 Icon(icon, null, tint = Palette.Blue, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, color = Palette.Ink, style = MaterialTheme.typography.labelLarge)
+            Text(text, color = Palette.Ink, style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp))
         }
     }
 }
 
-/** Round white icon button used in top bars. */
+/** Plain blue icon (Back, Settings) used in the game top bar. */
 @Composable
-fun RoundIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Palette.Ink) {
+fun BlueIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 30.dp) {
     val interaction = remember { MutableInteractionSource() }
     Box(
-        modifier = modifier
-            .pressScale(interaction)
-            .size(46.dp)
-            .shadow(5.dp, CircleShape, ambientColor = Palette.Blue.copy(alpha = 0.3f), spotColor = Palette.Blue.copy(alpha = 0.3f))
-            .background(Color.White, CircleShape)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        modifier.pressScale(interaction).size(46.dp).clickable(interaction, null, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(24.dp))
-    }
+    ) { Icon(icon, contentDescription, tint = Palette.Blue, modifier = Modifier.size(size)) }
 }
 
-/** Large bottom-bar action (Hint / Grid) with an optional counter badge and active state. */
 @Composable
-fun ActionButton(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    badge: String? = null,
-    active: Boolean = false,
-    enabled: Boolean = true,
-) {
+fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) =
+    BlueIconButton(Icons.AutoMirrored.Rounded.ArrowBackIos, "Back", onClick, modifier, size = 26.dp)
+
+@Composable
+fun GearButton(onClick: () -> Unit, modifier: Modifier = Modifier) =
+    BlueIconButton(Icons.Outlined.Settings, "Settings", onClick, modifier)
+
+/** Big round white action (Hint / Grid) with optional count badge. */
+@Composable
+fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, badge: String? = null, active: Boolean = false, dim: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
-    val bg = if (active) Palette.primaryButton else Brush.verticalGradient(listOf(Color.White, Color.White))
-    val fg = if (active) Color.White else if (enabled) Palette.Blue else Palette.Muted
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
-        Box {
+    val bg by animateColorAsState(if (active) Palette.Blue else Color.White, label = "bg")
+    val fg = when {
+        active -> Color.White
+        dim -> Color(0xFFA9B3C6)
+        else -> Palette.Blue
+    }
+    Box(modifier) {
+        Box(
+            Modifier
+                .pressScale(interaction)
+                .size(74.dp)
+                .shadow(14.dp, CircleShape, ambientColor = Palette.Blue.copy(alpha = 0.5f), spotColor = Palette.Blue.copy(alpha = 0.5f))
+                .background(bg, CircleShape)
+                .clickable(interaction, null, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, label, tint = fg, modifier = Modifier.size(32.dp)) }
+        if (badge != null) {
             Box(
-                modifier = Modifier
-                    .pressScale(interaction)
-                    .size(68.dp)
-                    .shadow(10.dp, RoundedCornerShape(24.dp), ambientColor = Palette.Blue.copy(alpha = 0.5f), spotColor = Palette.Blue.copy(alpha = 0.5f))
-                    .background(bg, RoundedCornerShape(24.dp))
-                    .border(1.5.dp, if (active) Color.Transparent else Palette.Line, RoundedCornerShape(24.dp))
-                    .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 6.dp, y = (-6).dp)
+                    .size(30.dp)
+                    .border(3.dp, Color.White, CircleShape)
+                    .padding(3.dp)
+                    .background(if (dim) Color(0xFFA9B3C6) else Palette.Blue, CircleShape),
                 contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, label, tint = fg, modifier = Modifier.size(30.dp))
-            }
-            if (badge != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 0.dp)
-                        .graphicsLayer { translationX = 6.dp.toPx(); translationY = (-6).dp.toPx() }
-                        .size(26.dp)
-                        .background(if (enabled) Palette.Gold else Palette.Muted, CircleShape)
-                        .border(2.dp, Color.White, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(badge, color = if (enabled) Palette.Navy else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+            ) { Text(badge, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.Ink)
     }
 }
 
-/** Heart drawn as a path so it can crack and fade when a life is lost. */
 @Composable
-fun Heart(filled: Boolean, modifier: Modifier = Modifier, size: Dp = 28.dp) {
+fun Pill(modifier: Modifier = Modifier, bg: Color = Palette.Pale, content: @Composable () -> Unit) {
+    Row(
+        modifier.background(bg, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) { content() }
+}
+
+@Composable
+fun PillText(text: String, color: Color = Palette.Ink) = Text(text, color = color, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+
+/** Paper-plane style arrow glyph used on the "arrows left" pill. */
+@Composable
+fun ArrowGlyph(modifier: Modifier = Modifier, color: Color = Palette.Title) {
+    Canvas(modifier.size(18.dp)) {
+        val w = size.width / 24f
+        val p = Path().apply {
+            moveTo(20 * w, 4 * w); lineTo(5.5f * w, 9.5f * w); lineTo(10.8f * w, 11.7f * w); lineTo(4 * w, 18.5f * w)
+            lineTo(5.5f * w, 20 * w); lineTo(12.3f * w, 13.2f * w); lineTo(14.5f * w, 18.5f * w); close()
+        }
+        drawPath(p, color)
+    }
+}
+
+/** Glossy heart that pops when a life is lost. */
+@Composable
+fun Heart(filled: Boolean, modifier: Modifier = Modifier, size: Dp = 30.dp) {
     val fill by animateFloatAsState(if (filled) 1f else 0f, tween(380), label = "heart")
     val pop = remember { Animatable(1f) }
     LaunchedEffect(filled) {
@@ -192,27 +202,27 @@ fun Heart(filled: Boolean, modifier: Modifier = Modifier, size: Dp = 28.dp) {
         }
     }
     Canvas(modifier.size(size).scale(pop.value)) {
-        val w = this.size.width
-        val h = this.size.height
+        val w = this.size.width / 24f
         val p = Path().apply {
-            moveTo(w * 0.5f, h * 0.88f)
-            cubicTo(w * 0.08f, h * 0.60f, w * 0.0f, h * 0.30f, w * 0.18f, h * 0.15f)
-            cubicTo(w * 0.32f, h * 0.03f, w * 0.46f, h * 0.10f, w * 0.5f, h * 0.24f)
-            cubicTo(w * 0.54f, h * 0.10f, w * 0.68f, h * 0.03f, w * 0.82f, h * 0.15f)
-            cubicTo(w * 1.0f, h * 0.30f, w * 0.92f, h * 0.60f, w * 0.5f, h * 0.88f)
+            moveTo(12 * w, 21 * w)
+            cubicTo(5 * w, 16.5f * w, 2.5f * w, 12.8f * w, 2.5f * w, 9 * w)
+            cubicTo(2.5f * w, 5.2f * w, 8.5f * w, 3.2f * w, 12 * w, 7.8f * w)
+            cubicTo(15.5f * w, 3.2f * w, 21.5f * w, 5.2f * w, 21.5f * w, 9 * w)
+            cubicTo(21.5f * w, 12.8f * w, 19 * w, 16.5f * w, 12 * w, 21 * w)
             close()
         }
-        drawPath(p, Palette.Line, style = Stroke(width = w * 0.08f))
+        drawPath(p, Color(0xFFE6EBF3))
         if (fill > 0.01f) {
-            drawPath(p, Brush.verticalGradient(listOf(Color(0xFFFF6B81), Color(0xFFE11D48))), alpha = fill)
-            drawCircle(Color.White.copy(alpha = 0.45f * fill), w * 0.08f, Offset(w * 0.3f, h * 0.3f))
+            drawPath(p, Brush.verticalGradient(listOf(Color(0xFFFF5A6B), Color(0xFFE0182D))), alpha = fill)
+            rotate(-30f, Offset(7.8f * w, 8.2f * w)) {
+                drawOval(Color.White.copy(alpha = 0.5f * fill), Offset(5.8f * w, 6.9f * w), Size(4 * w, 2.6f * w))
+            }
         }
     }
 }
 
-/** Five-point star used for level ratings. */
 @Composable
-fun Star(filled: Boolean, modifier: Modifier = Modifier, size: Dp = 16.dp) {
+fun Star(filled: Boolean, modifier: Modifier = Modifier, size: Dp = 16.dp, emptyColor: Color = Color(0xFFD7DEEA)) {
     Canvas(modifier.size(size)) {
         val c = Offset(this.size.width / 2, this.size.height / 2)
         val r = this.size.minDimension / 2
@@ -226,77 +236,82 @@ fun Star(filled: Boolean, modifier: Modifier = Modifier, size: Dp = 16.dp) {
         }
         p.close()
         if (filled) {
-            drawPath(p, Brush.verticalGradient(listOf(Palette.Gold, Palette.GoldDeep)))
-        } else {
-            drawPath(p, Palette.Line)
-        }
+            drawPath(p, Palette.Gold)
+            drawPath(p, Palette.GoldDeep, style = Stroke(r * 0.08f, join = StrokeJoin.Round))
+        } else drawPath(p, emptyColor)
     }
 }
 
 @Composable
-fun StarsRow(count: Int, modifier: Modifier = Modifier, size: Dp = 12.dp) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-        repeat(3) { Star(it < count, size = size) }
-    }
+fun StarsRow(count: Int, modifier: Modifier = Modifier, size: Dp = 10.dp, emptyColor: Color = Color(0xFFD7DEEA)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(1.dp)) { repeat(3) { Star(it < count, size = size, emptyColor = emptyColor) } }
 }
 
+/** Game emblem: a little line-art board with one blue arrow escaping (matches the Figma Home). */
 @Composable
-fun Chip(text: String, color: Color, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .background(color.copy(alpha = 0.12f), RoundedCornerShape(50))
-            .border(1.dp, color.copy(alpha = 0.25f), RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-    ) {
-        Text(text.uppercase(), color = color, style = MaterialTheme.typography.labelMedium)
-    }
-}
-
-/** The game emblem: two interlocking snake arrows, drawn in code. */
-@Composable
-fun Emblem(modifier: Modifier = Modifier, size: Dp = 120.dp) {
+fun Emblem(modifier: Modifier = Modifier, size: Dp = 150.dp) {
     Canvas(modifier.size(size)) {
-        val s = this.size.minDimension
-        drawRoundRect(
-            Brush.linearGradient(listOf(Color(0xFF3B82F6), Color(0xFF1E3A8A)), Offset.Zero, Offset(s, s)),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.26f),
-        )
-        val stroke = Stroke(width = s * 0.085f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
-        fun arrow(points: List<Offset>, color: Color) {
-            val p = Path().apply {
-                moveTo(points[0].x * s, points[0].y * s)
-                points.drop(1).forEach { lineTo(it.x * s, it.y * s) }
-            }
-            drawPath(p, color, style = stroke)
-            val a = points[points.size - 2]
-            val b = points.last()
-            val dx = (b.x - a.x).let { if (it > 0) 1f else if (it < 0) -1f else 0f }
-            val dy = (b.y - a.y).let { if (it > 0) 1f else if (it < 0) -1f else 0f }
-            val tip = Offset(b.x * s + dx * s * 0.11f, b.y * s + dy * s * 0.11f)
-            val base = Offset(b.x * s - dx * s * 0.03f, b.y * s - dy * s * 0.03f)
-            val hw = s * 0.09f
-            val tri = Path().apply {
-                moveTo(tip.x, tip.y)
-                lineTo(base.x - dy * hw, base.y + dx * hw)
-                lineTo(base.x + dy * hw, base.y - dx * hw)
-                close()
-            }
-            drawPath(tri, color)
+        val u = this.size.minDimension / 150f
+        drawRoundRect(Palette.Pale, Offset(6 * u, 6 * u), Size(138 * u, 138 * u), androidx.compose.ui.geometry.CornerRadius(36 * u))
+        val st = Stroke(5.5f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun poly(color: Color, vararg pts: Float) {
+            val p = Path().apply { moveTo(pts[0] * u, pts[1] * u); var i = 2; while (i < pts.size) { lineTo(pts[i] * u, pts[i + 1] * u); i += 2 } }
+            drawPath(p, color, style = st)
         }
-        arrow(listOf(Offset(0.24f, 0.74f), Offset(0.24f, 0.46f), Offset(0.52f, 0.46f), Offset(0.52f, 0.26f), Offset(0.70f, 0.26f)), Color.White)
-        arrow(listOf(Offset(0.78f, 0.48f), Offset(0.78f, 0.74f), Offset(0.50f, 0.74f)), Color(0xFF7DD3FC))
+        fun tri(color: Color, vararg pts: Float) {
+            drawPath(Path().apply { moveTo(pts[0] * u, pts[1] * u); lineTo(pts[2] * u, pts[3] * u); lineTo(pts[4] * u, pts[5] * u); close() }, color)
+        }
+        val n = Palette.ArrowNavy
+        poly(n, 34f, 112f, 34f, 40f, 68f, 40f); tri(n, 76f, 40f, 66f, 34f, 66f, 46f)
+        poly(n, 50f, 58f, 50f, 98f, 80f, 98f, 80f, 78f); tri(n, 80f, 70f, 74f, 80f, 86f, 80f)
+        poly(n, 98f, 112f, 98f, 58f, 82f, 58f); tri(n, 74f, 58f, 84f, 52f, 84f, 64f)
+        poly(n, 116f, 34f, 116f, 96f); tri(n, 116f, 26f, 110f, 36f, 122f, 36f)
+        poly(Palette.Blue, 66f, 128f, 96f, 128f, 96f, 116f); tri(Palette.Blue, 96f, 104f, 90f, 114f, 102f, 114f)
+        for (x in listOf(34f, 50f, 116f)) drawCircle(Palette.Dot, 3 * u, Offset(x * u, 128 * u))
+    }
+}
+
+/** Bottom navigation with the two tabs from the design: Home and Profile. */
+@Composable
+fun TabBar(homeSelected: Boolean, onHome: () -> Unit, onProfile: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Color.White)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Pale2))
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 8.dp, bottom = 10.dp)) {
+            TabItem(Icons.Outlined.Home, "Home", homeSelected, onHome, Modifier.weight(1f))
+            TabItem(Icons.Outlined.Person, "Profile", !homeSelected, onProfile, Modifier.weight(1f))
+        }
     }
 }
 
 @Composable
-fun ProgressBar(progress: Float, color: Color, modifier: Modifier = Modifier) {
-    val p by animateFloatAsState(progress.coerceIn(0f, 1f), tween(600), label = "progress")
-    Box(modifier.height(8.dp).fillMaxWidth().background(Palette.Ice, RoundedCornerShape(50))) {
+private fun TabItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val color = if (selected) Palette.Blue else Palette.Muted
+    val pillW by animateDpAsState(if (selected) 56.dp else 40.dp, label = "pill")
+    Column(modifier.clickable(interaction, null, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier
-                .fillMaxWidth(p)
-                .height(8.dp)
-                .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.7f), color)), RoundedCornerShape(50)),
-        )
+            Modifier.width(pillW).height(30.dp).background(if (selected) Palette.TabActive else Color.Transparent, RoundedCornerShape(15.dp)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, label, tint = color, modifier = Modifier.size(24.dp)) }
+        Spacer(Modifier.height(3.dp))
+        Text(label, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** iOS-style switch drawn to the design spec (blue on, grey off). */
+@Composable
+fun DesignSwitch(on: Boolean, modifier: Modifier = Modifier) {
+    val bg by animateColorAsState(if (on) Palette.Blue else Palette.SwitchOff, label = "sw")
+    val x by animateDpAsState(if (on) 23.dp else 3.dp, spring(dampingRatio = 0.6f), label = "knob")
+    Box(modifier.width(50.dp).height(30.dp).background(bg, RoundedCornerShape(15.dp))) {
+        Box(Modifier.offset(x = x, y = 3.dp).size(24.dp).shadow(2.dp, CircleShape).background(Color.White, CircleShape))
+    }
+}
+
+@Composable
+fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
+    val p by animateFloatAsState(progress.coerceIn(0f, 1f), tween(600), label = "progress")
+    Box(modifier.height(6.dp).fillMaxWidth().background(Palette.Pale2, RoundedCornerShape(3.dp))) {
+        Box(Modifier.fillMaxWidth(p).height(6.dp).background(Palette.Blue, RoundedCornerShape(3.dp)))
     }
 }

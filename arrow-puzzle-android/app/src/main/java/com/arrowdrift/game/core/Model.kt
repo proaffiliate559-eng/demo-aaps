@@ -51,7 +51,13 @@ class Level(
     /** Number of "waves" needed when removing every free arrow at once; a difficulty measure. */
     val depth: Int,
     val shape: Shape,
+    /** Playable cells of the picture silhouette (drawn faintly behind the arrows). */
+    val mask: BooleanArray = BooleanArray(width * height) { true },
+    /** Window for the bunny mascot on Bunny boards. */
+    val hole: Hole? = null,
 ) {
+    val name: String get() = shape.displayName
+
     val tier: Tier get() = Tier.forLevel(number)
 
     /** Occupancy map: arrow id for each cell, or -1. */

@@ -18,6 +18,7 @@ import com.arrowdrift.game.game.Screen
 import com.arrowdrift.game.ui.screens.GameScreen
 import com.arrowdrift.game.ui.screens.HomeScreen
 import com.arrowdrift.game.ui.screens.LevelSelectScreen
+import com.arrowdrift.game.ui.screens.ProfileScreen
 import com.arrowdrift.game.ui.theme.ArrowDriftTheme
 
 class MainActivity : ComponentActivity() {
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
                 ) { screen ->
                     when (screen) {
                         Screen.HOME -> HomeScreen(vm)
+                        Screen.PROFILE -> ProfileScreen(vm)
                         Screen.LEVELS -> LevelSelectScreen(vm)
                         Screen.GAME -> GameScreen(vm)
                     }

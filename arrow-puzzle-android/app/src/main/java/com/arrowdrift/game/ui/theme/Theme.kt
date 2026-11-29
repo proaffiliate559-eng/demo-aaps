@@ -10,65 +10,51 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.arrowdrift.game.core.Tier
 
+/** Tokens from the Figma style guide ("Research & Style Guide" board). */
 object Palette {
-    val Navy = Color(0xFF0E1B48)
-    val Ink = Color(0xFF1B2A5C)
-    val Blue = Color(0xFF2563EB)
-    val BlueDeep = Color(0xFF1D4ED8)
-    val Royal = Color(0xFF1E3A8A)
-    val Sky = Color(0xFF38BDF8)
-    val Ice = Color(0xFFE8F0FF)
-    val Mist = Color(0xFFF5F8FF)
-    val Line = Color(0xFFD5E1FA)
-    val Dot = Color(0xFFBCCDF2)
-    val Muted = Color(0xFF6B7A99)
+    val Ink = Color(0xFF141C3D)
+    val ArrowNavy = Color(0xFF18214A)
+    val Title = Color(0xFF3B4466)
+    val Blue = Color(0xFF1F7AFF)
+    val BlueDeep = Color(0xFF0B5FE0)
+    val Sky = Color(0xFF5FB4FF)
+    val Pale = Color(0xFFF1F5FB)
+    val Pale2 = Color(0xFFE6EDF7)
+    val TabActive = Color(0xFFE3EFFF)
+    val Silhouette = Color(0xFFEEF4FD)
+    val SilhouetteStrong = Color(0xFFDCEAFF)
+    val Dot = Color(0xFFC3CCDA)
+    val Muted = Color(0xFF6B7690)
     val Error = Color(0xFFEF4444)
-    val ErrorSoft = Color(0xFFFFE4E4)
+    val ErrorSoft = Color(0xFFFFE8E8)
     val Gold = Color(0xFFFFC23D)
     val GoldDeep = Color(0xFFF59E0B)
+    val SwitchOff = Color(0xFFCFD7E4)
     val White = Color.White
 
-    /** Arrow body colours: a family of blues so every arrow is distinct yet on-theme. */
-    val arrowColors = listOf(
-        Color(0xFF1E3A8A), Color(0xFF2563EB), Color(0xFF1D4ED8), Color(0xFF3B5BDB),
-        Color(0xFF0F2C78), Color(0xFF2F6FED), Color(0xFF234BB5), Color(0xFF1C5FD6),
-    )
-
-    val background = Brush.verticalGradient(listOf(Color(0xFFFBFCFF), Color(0xFFEAF1FF), Color(0xFFDCE8FF)))
-    val primaryButton = Brush.verticalGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8)))
-
-    fun tier(t: Tier): Color = when (t) {
-        Tier.EASY -> Color(0xFF0EA5E9)
-        Tier.NORMAL -> Color(0xFF2563EB)
-        Tier.HARD -> Color(0xFF4F46E5)
-        Tier.EXPERT -> Color(0xFF1E1B7A)
-    }
+    val primaryButton = Brush.verticalGradient(listOf(Color(0xFF3D8DFF), BlueDeep))
+    val winBackground = Brush.verticalGradient(listOf(Color(0xFF2EA0FF), Color(0xFF1F7AFF), Color(0xFF1A6CF0)))
+    val avatar = Brush.linearGradient(listOf(Color(0xFF3D8DFF), BlueDeep))
 }
 
 private val AppTypography = Typography(
-    displaySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.ExtraBold, fontSize = 34.sp, letterSpacing = (-0.5).sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 26.sp, letterSpacing = (-0.3).sp),
-    titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 20.sp),
-    titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-    bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 16.sp),
-    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 14.sp),
-    labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = 0.3.sp),
-    labelMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.6.sp),
+    displaySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp, letterSpacing = (-0.8).sp),
+    headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 24.sp, letterSpacing = (-0.3).sp),
+    titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 22.sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 15.sp),
+    bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 21.sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 13.sp, lineHeight = 18.sp),
+    labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 17.sp),
+    labelMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp),
 )
 
 @Composable
 fun ArrowDriftTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = Palette.Blue,
-            onPrimary = Palette.White,
-            secondary = Palette.Sky,
-            background = Palette.Mist,
-            surface = Palette.White,
-            onSurface = Palette.Navy,
-            onBackground = Palette.Navy,
+            primary = Palette.Blue, onPrimary = Palette.White, secondary = Palette.Sky,
+            background = Palette.White, surface = Palette.White, onSurface = Palette.Ink, onBackground = Palette.Ink,
             error = Palette.Error,
         ),
         typography = AppTypography,
