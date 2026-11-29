@@ -66,7 +66,7 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .tabbar button.on .ic { background: #e3efff; }
 
 /* home */
-.hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; min-height: 0; }
+.hero { flex: 1; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; min-height: 0; }
 .emblem { width: 150px; height: 150px; }
 h1 { font-family: var(--font-display); font-weight: 800; font-size: 38px; letter-spacing: -1px; margin: 4px 0 0; color: #3b4466; line-height: 1.05; }
 .tag { color: var(--muted); margin: 0; line-height: 1.45; font-size: 15px; text-wrap: balance; }
@@ -161,6 +161,17 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: 38px; letter
 @keyframes dlg { from { transform: scale(.75); opacity: 0; } }
 .dialog h3 { font-family: var(--font-display); font-size: 24px; margin: 0; }
 .dialog p { margin: -4px 0 6px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.preview .pv { width: 100%; aspect-ratio: 1; background: #fff; border: 1px solid var(--pale-2); border-radius: 22px; padding: 14px; }
+.preview .pv canvas { width: 100%; height: 100%; display: block; }
+.preview .chips { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.preview .chips span { background: var(--pale); border-radius: 99px; padding: 5px 11px; font-size: 13px; font-weight: 700; }
+.preview .chips span.b { background: #e3efff; color: var(--blue); }
+.next-card { display: flex; gap: 14px; align-items: center; background: var(--pale); border-radius: 22px; padding: 12px; }
+.next-card canvas { width: 92px; height: 92px; background: #fff; border-radius: 16px; flex: none; }
+.next-card .t { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.next-card .t small { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.next-card .t b { font-family: var(--font-display); font-size: 20px; }
+.next-card .t span { font-size: 13px; color: var(--muted); }
 .broken { width: 80px; height: 80px; border-radius: 50%; background: #ffe8e8; display: grid; place-items: center; margin: 0 auto; }
 
 /* win screen */
@@ -278,7 +289,22 @@ function freeArrows(level, removed) {
 }
 
 // ----- silhouettes -----
-const SHAPES = ['rect', 'rounded', 'diamond', 'circle', 'heart', 'plus', 'ring', 'hourglass', 'arch', 'steps', 'blob', 'scatter'];
+const SHAPES = ['rect', 'rounded', 'diamond', 'circle', 'heart', 'plus', 'ring', 'hourglass', 'arch', 'steps', 'blob', 'scatter',
+  'star', 'cat', 'house', 'cloud', 'brain', 'apple', 'bunny'];
+// Picture shapes come up more often so most boards read as an image.
+const PICTURES = ['heart', 'star', 'cat', 'house', 'cloud', 'brain', 'apple', 'bunny', 'diamond', 'circle', 'heart', 'brain', 'bunny', 'blob', 'ring', 'hourglass'];
+const SHAPE_NAMES = { rect: 'Square', rounded: 'Tile', diamond: 'Diamond', circle: 'Moon', heart: 'Heart', plus: 'Cross', ring: 'Frame', hourglass: 'Hourglass',
+  arch: 'Arch', steps: 'Steps', blob: 'Butterfly', scatter: 'Confetti', star: 'Star', cat: 'Cat', house: 'House', cloud: 'Cloud', brain: 'Brain', apple: 'Apple', bunny: 'Bunny' };
+function inPoly(px, py, pts) {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+// Rectangle left empty in the middle of 'bunny' boards; the bunny mascot is drawn there.
+function bunnyHole(w, h) { const hw = Math.max(3, Math.round(w * 0.36)), hh = Math.max(4, Math.round(h * 0.3)); const x0 = Math.floor((w - hw) / 2), y0 = Math.floor((h - hh) / 2); return { x0, y0, x1: x0 + hw, y1: y0 + hh }; }
 function shapeMask(shape, w, h, rng) {
   const m = new Uint8Array(w * h);
   const cx = (w - 1) / 2, cy = (h - 1) / 2;
@@ -323,16 +349,35 @@ function shapeMask(shape, w, h, rng) {
       set((x, y) => b[y * half + (x < half ? x : w - 1 - x)]); break;
     }
     case 'scatter': set(() => rng() < 0.86); break;
+    default: {
+      // Picture silhouettes defined in normalized coords: u,v in [-1,1].
+      const U = x => (x - cx) / (cx + 0.5), V = y => (y - cy) / (cy + 0.5);
+      const star = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.45 : 1.05, a = -Math.PI / 2 + i * Math.PI / 5; star.push([Math.cos(a) * r, Math.sin(a) * r + 0.08]); }
+      const f = {
+        star: (u, v) => inPoly(u, v, star),
+        cat: (u, v) => Math.hypot(u / 0.95, (v - 0.22) / 0.78) <= 1 || inPoly(u, v, [[-0.95, -0.2], [-0.8, -1], [-0.25, -0.5]]) || inPoly(u, v, [[0.95, -0.2], [0.8, -1], [0.25, -0.5]]),
+        house: (u, v) => (v >= -0.15 && Math.abs(u) <= 0.82) || inPoly(u, v, [[-1, -0.1], [0, -1], [1, -0.1]]) || (u > 0.45 && u < 0.75 && v > -0.85 && v < -0.3),
+        cloud: (u, v) => Math.hypot((u + 0.45) / 0.55, (v - 0.2) / 0.5) <= 1 || Math.hypot((u - 0.1) / 0.62, (v + 0.2) / 0.62) <= 1 || Math.hypot((u - 0.55) / 0.48, (v - 0.22) / 0.48) <= 1 || (Math.abs(u) < 0.95 && v > 0.05 && v < 0.7),
+        brain: (u, v) => {
+          const lobe = (cx2) => Math.hypot((u - cx2) / 0.56, v / 0.86) <= 1 + 0.07 * Math.sin(Math.atan2(v, u - cx2) * 7);
+          return (lobe(-0.42) || lobe(0.42)) && !(Math.abs(u) < 0.05 && v < -0.45);
+        },
+        apple: (u, v) => (Math.hypot((u + 0.33) / 0.67, (v - 0.12) / 0.86) <= 1 || Math.hypot((u - 0.33) / 0.67, (v - 0.12) / 0.86) <= 1) && !(Math.abs(u) < 0.14 && v < -0.55) || (u > -0.06 && u < 0.08 && v < -0.6 && v > -1),
+        bunny: (u, v) => true,
+      }[shape] || (() => true);
+      set((x, y) => f(U(x), V(y)));
+      if (shape === 'bunny') { const b = bunnyHole(w, h); for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) m[y * w + x] = 0; }
+    }
   }
   return m;
 }
 
 // ----- difficulty curve -----
 const CURVES = {
-  easy:   { w: [5, 9],   h: [6, 12],  minLen: [2, 3], maxLen: [4, 9],   straight: [0.7, 0.55],  density: [0.7, 0.9],   depth: [2, 7],   cand: 4, shapes: ['rect', 'rect', 'rounded', 'diamond', 'circle', 'plus', 'heart'] },
-  normal: { w: [9, 13],  h: [12, 17], minLen: [3, 4], maxLen: [8, 15],  straight: [0.55, 0.5],  density: [0.88, 0.96], depth: [6, 12],  cand: 5, shapes: SHAPES },
-  hard:   { w: [13, 16], h: [17, 21], minLen: [4, 5], maxLen: [12, 20], straight: [0.5, 0.45],  density: [0.94, 1],    depth: [11, 17], cand: 6, shapes: SHAPES },
-  expert: { w: [16, 18], h: [21, 25], minLen: [5, 6], maxLen: [18, 28], straight: [0.45, 0.4], density: [0.97, 1],    depth: [15, 24], cand: 7, shapes: SHAPES },
+  easy:   { w: [5, 9],   h: [6, 12],  minLen: [2, 3], maxLen: [4, 9],   straight: [0.7, 0.55],  density: [0.8, 0.94],   depth: [2, 7],   cand: 4, shapes: ['rect', 'heart', 'star', 'cat', 'house', 'cloud', 'apple', 'diamond', 'circle', 'brain', 'bunny'] },
+  normal: { w: [9, 13],  h: [12, 17], minLen: [3, 4], maxLen: [8, 15],  straight: [0.55, 0.5],  density: [0.88, 0.96], depth: [6, 12],  cand: 5, shapes: PICTURES },
+  hard:   { w: [13, 16], h: [17, 21], minLen: [4, 5], maxLen: [12, 20], straight: [0.5, 0.45],  density: [0.94, 1],    depth: [11, 17], cand: 6, shapes: PICTURES },
+  expert: { w: [16, 18], h: [21, 25], minLen: [5, 6], maxLen: [18, 28], straight: [0.45, 0.4], density: [0.97, 1],    depth: [15, 24], cand: 7, shapes: PICTURES },
 };
 const lerp = (r, t) => r[0] + (r[1] - r[0]) * t;
 
@@ -349,7 +394,7 @@ function specFor(n) {
   const mix = mulberry32(seedFor(n) ^ 0x9e3779b9);
   const w = Math.min(18, Math.max(3, Math.round(lerp(c.w, t) + wave * 0.6 + mix() * 0.8 - 0.4)));
   const h = Math.min(25, Math.max(4, Math.round(lerp(c.h, t) + wave * 0.8 + mix() - 0.5)));
-  let shape = (n < 30 || mix() < 0.35) ? 'rect' : c.shapes[Math.floor(mix() * c.shapes.length)];
+  let shape = (n < 12 || mix() < 0.18) ? 'rect' : c.shapes[Math.floor(mix() * c.shapes.length)];
   // Silhouettes drop cells, so enlarge the box until the playable area matches a full board.
   let W = w, H = h;
   if (shape !== 'rect') {
@@ -449,7 +494,7 @@ function build(spec, rng, relax) {
   if (!res.solvable || arrows.length < 2) return null;
   const coverage = arrows.reduce((s, a) => s + a.cells.length, 0) / active.length;
   if (coverage < density * 0.85) return null;
-  return { arrows, depth: res.depth, coverage };
+  return { arrows, depth: res.depth, coverage, mask };
 }
 
 function generateLevel(n) {
@@ -463,7 +508,7 @@ function generateLevel(n) {
     const score = Math.abs(b.depth - spec.target) * 8 + (spec.targetArrows ? Math.abs(b.arrows.length - spec.targetArrows) * 0.6 : 0) - b.coverage * 6;
     if (score < bestScore) { bestScore = score; best = b; }
   }
-  return { number: n, w: spec.w, h: spec.h, shape: spec.shape, arrows: best.arrows, depth: best.depth };
+  return { number: n, w: spec.w, h: spec.h, shape: spec.shape, name: SHAPE_NAMES[spec.shape], hole: spec.shape === 'bunny' ? bunnyHole(spec.w, spec.h) : null, mask: best.mask, arrows: best.arrows, depth: best.depth };
 }
 
 const levelCache = new Map();
@@ -614,7 +659,7 @@ function renderHome() {
   $app.innerHTML = `<div class="screen"><div class="wrap">
     <div class="hero">${EMBLEM}<h1>Arrow Drift</h1><p class="tag">Tap an arrow to slide it out along its own path.<br>Clear the board before your hearts run out.</p></div>
     <div class="home-actions">
-      <div class="continue-meta"><span class="tierchip">${tier.label}</span><span>${tierDone} / ${tier.last - tier.first + 1} in this tier · ${done} cleared</span></div>
+      <div class="next-card"><canvas id="nextcv"></canvas><div class="t"><small>Up next</small><b>Level ${save.current} · ${getLevel(save.current).name}</b><span>${tier.label} · ${getLevel(save.current).arrows.length} arrows · ${tierDone}/${tier.last - tier.first + 1} in tier</span></div></div>
       <div class="bar"><i style="width:${(tierDone / (tier.last - tier.first + 1) * 100).toFixed(1)}%"></i></div>
       <button class="btn-primary press" id="play">${I.play}${done ? 'Continue' : 'Play'} · Level ${save.current}</button>
       <button class="btn-ghost press" id="lv">${I.levels}All Levels</button>
@@ -623,6 +668,7 @@ function renderHome() {
   $('#play').onclick = () => openLevel(save.current);
   $('#lv').onclick = () => go('levels');
   bindTabs();
+  requestAnimationFrame(() => { const c = $('#nextcv'); if (c) drawThumb(c, getLevel(save.current)); });
 }
 
 function settingsRows() {
@@ -697,7 +743,7 @@ function openLevel(n) {
   save.current = n; persist();
   const level = getLevel(n);
   const run = save.run && save.run.level === n && save.run.lives > 0 ? save.run : null;
-  G = { level, n, removed: new Set(run ? run.removed : []), lives: run ? run.lives : MAX_LIVES, status: 'playing', hint: null,
+  G = { level, n, removed: new Set(run ? run.removed : []), lives: run ? run.lives : MAX_LIVES, status: run && run.removed.length ? 'playing' : 'intro', hint: null,
     mistakes: run ? MAX_LIVES - run.lives : 0, started: performance.now(), combo: 0, lastRemove: 0, bumping: new Set(),
     exits: new Map(), bumps: new Map(), flashes: new Map(), ripples: [], intro: performance.now() };
   levelsTier = null;
@@ -729,7 +775,24 @@ function renderGame() {
   $('#grd').onclick = () => { save.grid = !save.grid; persist(); sfx.click(); updateHud(); };
   updateHud(true);
   startBoard();
+  if (G.status === 'intro') showPreview();
   if (G.n <= 3 && G.removed.size === 0) $('#tip').textContent = G.n === 1 ? 'Tap an arrow whose path to the edge is clear.' : 'Blocked arrows crash and cost a heart.';
+}
+
+// Shows the whole upcoming picture before play starts.
+function showPreview() {
+  const L = G.level, tier = tierOf(G.n);
+  const div = document.createElement('div');
+  div.className = 'scrim center';
+  div.innerHTML = `<div class="dialog preview">
+    <h3>Level ${G.n}</h3>
+    <div class="chips"><span class="b">${L.name}</span><span>${tier.label}</span><span>${L.arrows.length} arrows</span></div>
+    <div class="pv"><canvas id="pvcv"></canvas></div>
+    <p style="margin:0">Clear every arrow to finish the ${L.name.toLowerCase()} picture.</p>
+    <button class="btn-primary press" id="go">${I.play}Start</button></div>`;
+  $('.screen').appendChild(div);
+  requestAnimationFrame(() => drawThumb(div.querySelector('#pvcv'), L));
+  div.querySelector('#go').onclick = () => { sfx.click(); div.remove(); G.status = 'playing'; G.intro = performance.now(); G.started = performance.now(); };
 }
 
 function openSettingsSheet() {
@@ -825,13 +888,46 @@ function showWin() {
   startConfetti();
 }
 
+// Soft silhouette of the picture behind the arrows, so the shape reads at a glance.
+function drawSilhouette(c, g, L, color) {
+  c.fillStyle = color;
+  const pad = g.cell * .06;
+  for (let i = 0; i < L.w * L.h; i++) {
+    if (!L.mask[i]) continue;
+    const x = g.ox + (i % L.w) * g.cell, y = g.oy + Math.floor(i / L.w) * g.cell;
+    c.fillRect(x - pad, y - pad, g.cell + pad * 2, g.cell + pad * 2);
+  }
+}
+
 function drawThumb(c, L) {
   const r = c.getBoundingClientRect(), d = Math.min(3, window.devicePixelRatio || 1);
   c.width = r.width * d; c.height = r.height * d;
   const x = c.getContext('2d');
   const cell = Math.min(c.width / L.w, c.height / L.h);
   const g = { cell, ox: (c.width - cell * L.w) / 2, oy: (c.height - cell * L.h) / 2 };
+  drawSilhouette(x, g, L, '#dceaff');
+  if (L.hole) drawBunny(x, g, L.hole);
   for (const a of L.arrows) drawArrowOn(x, a, g, L.w, 0, NAVY, 1, 1.15, 1.2);
+}
+
+// Original mascot: a round little bunny that sits in the window of 'Bunny' boards.
+function drawBunny(c, g, hole) {
+  const x0 = g.ox + hole.x0 * g.cell, y0 = g.oy + hole.y0 * g.cell, W = (hole.x1 - hole.x0) * g.cell, H = (hole.y1 - hole.y0) * g.cell;
+  const s = Math.min(W, H * .78), cx = x0 + W / 2, base = y0 + H * .96;
+  c.save(); c.globalAlpha = 1;
+  const ear = (dx, rot) => { c.save(); c.translate(cx + dx * s, base - s * .78); c.rotate(rot); c.fillStyle = '#ffffff'; c.strokeStyle = '#d9e2ef'; c.lineWidth = Math.max(1, s * .015);
+    c.beginPath(); c.ellipse(0, -s * .2, s * .11, s * .26, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#ffc9d6'; c.beginPath(); c.ellipse(0, -s * .19, s * .055, s * .18, 0, 0, 7); c.fill(); c.restore(); };
+  ear(-.14, -.25); ear(.14, .25);
+  c.fillStyle = '#ffffff'; c.strokeStyle = '#d9e2ef'; c.lineWidth = Math.max(1, s * .015);
+  c.beginPath(); c.ellipse(cx, base - s * .2, s * .27, s * .22, 0, 0, 7); c.fill(); c.stroke();
+  c.beginPath(); c.ellipse(cx, base - s * .55, s * .25, s * .21, 0, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = '#1d2547';
+  for (const d of [-1, 1]) { c.beginPath(); c.ellipse(cx + d * s * .1, base - s * .57, s * .035, s * .045, 0, 0, 7); c.fill(); }
+  c.fillStyle = '#fff'; for (const d of [-1, 1]) { c.beginPath(); c.arc(cx + d * s * .1 + s * .012, base - s * .585, s * .012, 0, 7); c.fill(); }
+  c.fillStyle = '#ffb3c4'; for (const d of [-1, 1]) { c.beginPath(); c.ellipse(cx + d * s * .17, base - s * .5, s * .04, s * .025, 0, 0, 7); c.fill(); }
+  c.fillStyle = '#f58aa3'; c.beginPath(); c.moveTo(cx - s * .02, base - s * .51); c.lineTo(cx + s * .02, base - s * .51); c.lineTo(cx, base - s * .49); c.closePath(); c.fill();
+  c.fillStyle = '#eef2f8'; for (const d of [-1, 1]) { c.beginPath(); c.ellipse(cx + d * s * .12, base - s * .03, s * .09, s * .045, 0, 0, 7); c.fill(); }
+  c.restore();
 }
 
 function showLost() {
@@ -934,6 +1030,9 @@ function draw() {
     for (let y = 0; y <= L.h; y++) { ctx.moveTo(g.ox, g.oy + y * cell); ctx.lineTo(g.ox + L.w * cell, g.oy + y * cell); }
     ctx.stroke(); ctx.globalAlpha = 1;
   }
+  ctx.globalAlpha = intro; drawSilhouette(ctx, g, L, '#eef4fd');
+  if (L.hole) drawBunny(ctx, g, L.hole);
+  ctx.globalAlpha = 1;
   // Grey dots mark the cells that arrows have already left.
   ctx.fillStyle = '#c3ccda';
   for (const id of G.removed) { if (G.exits.has(id)) continue; for (const c of L.arrows[id].cells) { const [x, y] = center(g, c, L.w); ctx.beginPath(); ctx.arc(x, y, Math.max(1.5, cell * .07), 0, 7); ctx.fill(); } }

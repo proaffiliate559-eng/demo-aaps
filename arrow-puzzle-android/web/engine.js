@@ -82,7 +82,22 @@ function freeArrows(level, removed) {
 }
 
 // ----- silhouettes -----
-const SHAPES = ['rect', 'rounded', 'diamond', 'circle', 'heart', 'plus', 'ring', 'hourglass', 'arch', 'steps', 'blob', 'scatter'];
+const SHAPES = ['rect', 'rounded', 'diamond', 'circle', 'heart', 'plus', 'ring', 'hourglass', 'arch', 'steps', 'blob', 'scatter',
+  'star', 'cat', 'house', 'cloud', 'brain', 'apple', 'bunny'];
+// Picture shapes come up more often so most boards read as an image.
+const PICTURES = ['heart', 'star', 'cat', 'house', 'cloud', 'brain', 'apple', 'bunny', 'diamond', 'circle', 'heart', 'brain', 'bunny', 'blob', 'ring', 'hourglass'];
+const SHAPE_NAMES = { rect: 'Square', rounded: 'Tile', diamond: 'Diamond', circle: 'Moon', heart: 'Heart', plus: 'Cross', ring: 'Frame', hourglass: 'Hourglass',
+  arch: 'Arch', steps: 'Steps', blob: 'Butterfly', scatter: 'Confetti', star: 'Star', cat: 'Cat', house: 'House', cloud: 'Cloud', brain: 'Brain', apple: 'Apple', bunny: 'Bunny' };
+function inPoly(px, py, pts) {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+// Rectangle left empty in the middle of 'bunny' boards; the bunny mascot is drawn there.
+function bunnyHole(w, h) { const hw = Math.max(3, Math.round(w * 0.36)), hh = Math.max(4, Math.round(h * 0.3)); const x0 = Math.floor((w - hw) / 2), y0 = Math.floor((h - hh) / 2); return { x0, y0, x1: x0 + hw, y1: y0 + hh }; }
 function shapeMask(shape, w, h, rng) {
   const m = new Uint8Array(w * h);
   const cx = (w - 1) / 2, cy = (h - 1) / 2;
@@ -127,16 +142,35 @@ function shapeMask(shape, w, h, rng) {
       set((x, y) => b[y * half + (x < half ? x : w - 1 - x)]); break;
     }
     case 'scatter': set(() => rng() < 0.86); break;
+    default: {
+      // Picture silhouettes defined in normalized coords: u,v in [-1,1].
+      const U = x => (x - cx) / (cx + 0.5), V = y => (y - cy) / (cy + 0.5);
+      const star = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.45 : 1.05, a = -Math.PI / 2 + i * Math.PI / 5; star.push([Math.cos(a) * r, Math.sin(a) * r + 0.08]); }
+      const f = {
+        star: (u, v) => inPoly(u, v, star),
+        cat: (u, v) => Math.hypot(u / 0.95, (v - 0.22) / 0.78) <= 1 || inPoly(u, v, [[-0.95, -0.2], [-0.8, -1], [-0.25, -0.5]]) || inPoly(u, v, [[0.95, -0.2], [0.8, -1], [0.25, -0.5]]),
+        house: (u, v) => (v >= -0.15 && Math.abs(u) <= 0.82) || inPoly(u, v, [[-1, -0.1], [0, -1], [1, -0.1]]) || (u > 0.45 && u < 0.75 && v > -0.85 && v < -0.3),
+        cloud: (u, v) => Math.hypot((u + 0.45) / 0.55, (v - 0.2) / 0.5) <= 1 || Math.hypot((u - 0.1) / 0.62, (v + 0.2) / 0.62) <= 1 || Math.hypot((u - 0.55) / 0.48, (v - 0.22) / 0.48) <= 1 || (Math.abs(u) < 0.95 && v > 0.05 && v < 0.7),
+        brain: (u, v) => {
+          const lobe = (cx2) => Math.hypot((u - cx2) / 0.56, v / 0.86) <= 1 + 0.07 * Math.sin(Math.atan2(v, u - cx2) * 7);
+          return (lobe(-0.42) || lobe(0.42)) && !(Math.abs(u) < 0.05 && v < -0.45);
+        },
+        apple: (u, v) => (Math.hypot((u + 0.33) / 0.67, (v - 0.12) / 0.86) <= 1 || Math.hypot((u - 0.33) / 0.67, (v - 0.12) / 0.86) <= 1) && !(Math.abs(u) < 0.14 && v < -0.55) || (u > -0.06 && u < 0.08 && v < -0.6 && v > -1),
+        bunny: (u, v) => true,
+      }[shape] || (() => true);
+      set((x, y) => f(U(x), V(y)));
+      if (shape === 'bunny') { const b = bunnyHole(w, h); for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) m[y * w + x] = 0; }
+    }
   }
   return m;
 }
 
 // ----- difficulty curve -----
 const CURVES = {
-  easy:   { w: [5, 9],   h: [6, 12],  minLen: [2, 3], maxLen: [4, 9],   straight: [0.7, 0.55],  density: [0.7, 0.9],   depth: [2, 7],   cand: 4, shapes: ['rect', 'rect', 'rounded', 'diamond', 'circle', 'plus', 'heart'] },
-  normal: { w: [9, 13],  h: [12, 17], minLen: [3, 4], maxLen: [8, 15],  straight: [0.55, 0.5],  density: [0.88, 0.96], depth: [6, 12],  cand: 5, shapes: SHAPES },
-  hard:   { w: [13, 16], h: [17, 21], minLen: [4, 5], maxLen: [12, 20], straight: [0.5, 0.45],  density: [0.94, 1],    depth: [11, 17], cand: 6, shapes: SHAPES },
-  expert: { w: [16, 18], h: [21, 25], minLen: [5, 6], maxLen: [18, 28], straight: [0.45, 0.4], density: [0.97, 1],    depth: [15, 24], cand: 7, shapes: SHAPES },
+  easy:   { w: [5, 9],   h: [6, 12],  minLen: [2, 3], maxLen: [4, 9],   straight: [0.7, 0.55],  density: [0.8, 0.94],   depth: [2, 7],   cand: 4, shapes: ['rect', 'heart', 'star', 'cat', 'house', 'cloud', 'apple', 'diamond', 'circle', 'brain', 'bunny'] },
+  normal: { w: [9, 13],  h: [12, 17], minLen: [3, 4], maxLen: [8, 15],  straight: [0.55, 0.5],  density: [0.88, 0.96], depth: [6, 12],  cand: 5, shapes: PICTURES },
+  hard:   { w: [13, 16], h: [17, 21], minLen: [4, 5], maxLen: [12, 20], straight: [0.5, 0.45],  density: [0.94, 1],    depth: [11, 17], cand: 6, shapes: PICTURES },
+  expert: { w: [16, 18], h: [21, 25], minLen: [5, 6], maxLen: [18, 28], straight: [0.45, 0.4], density: [0.97, 1],    depth: [15, 24], cand: 7, shapes: PICTURES },
 };
 const lerp = (r, t) => r[0] + (r[1] - r[0]) * t;
 
@@ -153,7 +187,7 @@ function specFor(n) {
   const mix = mulberry32(seedFor(n) ^ 0x9e3779b9);
   const w = Math.min(18, Math.max(3, Math.round(lerp(c.w, t) + wave * 0.6 + mix() * 0.8 - 0.4)));
   const h = Math.min(25, Math.max(4, Math.round(lerp(c.h, t) + wave * 0.8 + mix() - 0.5)));
-  let shape = (n < 30 || mix() < 0.35) ? 'rect' : c.shapes[Math.floor(mix() * c.shapes.length)];
+  let shape = (n < 12 || mix() < 0.18) ? 'rect' : c.shapes[Math.floor(mix() * c.shapes.length)];
   // Silhouettes drop cells, so enlarge the box until the playable area matches a full board.
   let W = w, H = h;
   if (shape !== 'rect') {
@@ -253,7 +287,7 @@ function build(spec, rng, relax) {
   if (!res.solvable || arrows.length < 2) return null;
   const coverage = arrows.reduce((s, a) => s + a.cells.length, 0) / active.length;
   if (coverage < density * 0.85) return null;
-  return { arrows, depth: res.depth, coverage };
+  return { arrows, depth: res.depth, coverage, mask };
 }
 
 function generateLevel(n) {
@@ -267,7 +301,7 @@ function generateLevel(n) {
     const score = Math.abs(b.depth - spec.target) * 8 + (spec.targetArrows ? Math.abs(b.arrows.length - spec.targetArrows) * 0.6 : 0) - b.coverage * 6;
     if (score < bestScore) { bestScore = score; best = b; }
   }
-  return { number: n, w: spec.w, h: spec.h, shape: spec.shape, arrows: best.arrows, depth: best.depth };
+  return { number: n, w: spec.w, h: spec.h, shape: spec.shape, name: SHAPE_NAMES[spec.shape], hole: spec.shape === 'bunny' ? bunnyHole(spec.w, spec.h) : null, mask: best.mask, arrows: best.arrows, depth: best.depth };
 }
 
 const levelCache = new Map();
