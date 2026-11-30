@@ -30,7 +30,11 @@ export async function logout() {
 export async function removeProduct(form: FormData) {
   await requireAdmin();
   const slug = String(form.get("slug") ?? "");
-  await deleteProduct(slug);
+  try {
+    await deleteProduct(slug);
+  } catch {
+    redirect("/admin");
+  }
   revalidatePath("/", "layout");
   redirect("/admin?deleted=1");
 }

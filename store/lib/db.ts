@@ -12,6 +12,9 @@ import type { Product } from "./products";
 const SB_URL = process.env.SUPABASE_URL?.replace(/\/$/, "");
 const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 export const usingSupabase = Boolean(SB_URL && SB_KEY);
+// Vercel's file system is read-only, so without Supabase the admin can view but not change products there.
+export const canSave = usingSupabase || !process.env.VERCEL;
+const READ_ONLY_MSG = "Saving is not available on this hosting yet. Connect Supabase (see README) to add or delete products.";
 const BUCKET = "product-images";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -84,6 +87,7 @@ export async function getProduct(slug: string): Promise<Product | undefined> {
 }
 
 export async function addProduct(p: Product) {
+  if (!canSave) throw new Error(READ_ONLY_MSG);
   if (usingSupabase) {
     await sb("/rest/v1/products", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(toRow(p)) });
     return;
@@ -94,6 +98,7 @@ export async function addProduct(p: Product) {
 }
 
 export async function deleteProduct(slug: string) {
+  if (!canSave) throw new Error(READ_ONLY_MSG);
   const existing = await getProduct(slug);
   if (!existing) return;
   if (usingSupabase) {
@@ -106,6 +111,7 @@ export async function deleteProduct(slug: string) {
 
 // ---------- Images ----------
 export async function saveImage(file: File, baseName: string): Promise<string> {
+  if (!canSave) throw new Error(READ_ONLY_MSG);
   const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[file.type];
   if (!ext) throw new Error("Image must be JPG, PNG or WEBP");
   const name = `${baseName}-${Date.now()}.${ext}`;

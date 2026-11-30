@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { listProducts, usingSupabase } from "@/lib/db";
+import { canSave, listProducts, usingSupabase } from "@/lib/db";
 import { CATEGORIES, formatPrice } from "@/lib/products";
 import { ProductImage } from "@/components/ProductImage";
 import { DeleteButton } from "@/components/admin/DeleteButton";
@@ -25,6 +25,12 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         </div>
       </div>
 
+      {!canSave && (
+        <p role="status" className="mt-6 border border-sale/30 bg-sale/5 px-4 py-3 text-sm text-sale">
+          This site is running without a database, so adding and deleting products is turned off here.
+          Connect Supabase (see store/README.md) to turn it on.
+        </p>
+      )}
       {sp.added && <p role="status" className="mt-6 bg-sand px-4 py-3 text-sm">Product added. It is now live in the shop.</p>}
       {sp.deleted && <p role="status" className="mt-6 bg-sand px-4 py-3 text-sm">Product deleted.</p>}
 
