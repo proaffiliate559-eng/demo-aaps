@@ -73,6 +73,10 @@ class ScreenshotTest {
             ArrowDriftTheme {
                 when (vm.screen) {
                     Screen.PROFILE -> ProfileScreen(vm)
+                    Screen.SETTINGS -> com.arrowdrift.game.ui.screens.SettingsHubScreen(vm)
+                    Screen.GAME_SETTINGS -> com.arrowdrift.game.ui.screens.GameSettingsScreen(vm)
+                    Screen.HOW_TO_PLAY -> com.arrowdrift.game.ui.screens.HowToPlayScreen(vm)
+                    Screen.PRIVACY -> com.arrowdrift.game.ui.screens.PrivacyPolicyScreen(vm)
                     Screen.LEVELS -> LevelSelectScreen(vm)
                     else -> HomeScreen(vm)
                 }
@@ -84,6 +88,11 @@ class ScreenshotTest {
         rule.runOnIdle { vm.navigate(Screen.PROFILE) }
         rule.mainClock.advanceTimeBy(600)
         snap("02_profile")
+        for ((screen, name) in listOf(Screen.SETTINGS to "02a_settings", Screen.GAME_SETTINGS to "02b_game_settings", Screen.HOW_TO_PLAY to "02c_how_to_play", Screen.PRIVACY to "02d_privacy")) {
+            rule.runOnIdle { vm.navigate(screen) }
+            rule.mainClock.advanceTimeBy(600)
+            snap(name)
+        }
         rule.runOnIdle { vm.navigate(Screen.LEVELS) }
         rule.mainClock.advanceTimeBy(600)
         snap("03_levels")

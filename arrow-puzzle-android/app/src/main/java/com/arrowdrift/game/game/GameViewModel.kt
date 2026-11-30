@@ -24,8 +24,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Top-level destinations. HOME and PROFILE are the two bottom-bar tabs. */
-enum class Screen { HOME, PROFILE, LEVELS, GAME }
+/** Destinations. HOME and PROFILE are the bottom-bar tabs; SETTINGS and its pages hang off Profile. */
+enum class Screen { HOME, PROFILE, SETTINGS, GAME_SETTINGS, HOW_TO_PLAY, PRIVACY, LEVELS, GAME }
 
 /** INTRO = the level preview card is showing and taps on the board are ignored. */
 enum class Status { LOADING, INTRO, PLAYING, WON, LOST }

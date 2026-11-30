@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.rounded.Refresh
@@ -48,7 +49,6 @@ import com.arrowdrift.game.ui.theme.Palette
 @Composable
 fun ProfileScreen(vm: GameViewModel) {
     BackHandler { vm.navigate(Screen.HOME) }
-    var confirmReset by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Color.White)) {
         Column(
             Modifier.weight(1f).fillMaxWidth().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 10.dp),
@@ -63,29 +63,8 @@ fun ProfileScreen(vm: GameViewModel) {
                     Text("${Tier.forLevel(vm.unlockedLevel).label} tier · Level ${vm.unlockedLevel} unlocked", fontSize = 14.sp, color = Palette.Muted)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard("${vm.stars.count { it > 0 }}", "Levels cleared", Modifier.weight(1f))
-                StatCard("${vm.stars.sum()}", "Stars earned", Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard("$HINTS_PER_LEVEL", "Hints per level", Modifier.weight(1f))
-                StatCard("${vm.totalMistakes}", "Total crashes", Modifier.weight(1f))
-            }
-            SectionLabel("SETTINGS")
             SettingsCard {
-                SettingRow(Icons.AutoMirrored.Outlined.VolumeUp, "Sound effects", "Taps, arrows, hints and wins", vm.soundOn, vm::toggleSound)
-                SettingRow(Icons.Outlined.Vibration, "Vibration", "Buzz on crashes and removals", vm.hapticsOn, vm::toggleHaptics)
-                SettingRow(Icons.Outlined.MusicNote, "Music", "Calm background tune", vm.musicOn, vm::toggleMusic)
-            }
-            SectionLabel("PROGRESS")
-            SettingsCard {
-                SettingRow(Icons.Rounded.Refresh, "Reset progress", "Start again from level 1", null, { confirmReset = true }, danger = true)
-                if (confirmReset) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Cancel", Color.White, Palette.Ink, Modifier.weight(1f)) { confirmReset = false }
-                        SmallButton("Reset", Palette.Error, Color.White, Modifier.weight(1f)) { vm.resetProgress(); confirmReset = false }
-                    }
-                }
+                NavRow(Icons.Outlined.Settings, "Settings", "Game settings, how to play, privacy policy") { vm.navigate(Screen.SETTINGS) }
             }
         }
         TabBar(homeSelected = false, onHome = { vm.navigate(Screen.HOME) }, onProfile = {})

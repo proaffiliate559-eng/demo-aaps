@@ -100,6 +100,20 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: 38px; letter
 .switch.on { background: var(--blue); }
 .switch.on::after { transform: translateX(20px); }
 .danger { color: var(--error); }
+.settings .set-row svg.i { flex: none; }
+.fine { font-size: 12px; color: var(--muted); margin: 12px 4px; }
+.lead { font-size: 15px; line-height: 1.5; margin: 0 0 14px; }
+.rules2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rules2 > div { background: var(--pale); border-radius: 18px; padding: 12px; font-size: 12px; color: var(--muted); line-height: 1.35; }
+.rules2 svg { width: 100%; height: auto; display: block; margin-bottom: 6px; }
+.steps { background: var(--pale); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.step { display: flex; gap: 12px; align-items: flex-start; }
+.step span { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.step p { margin: 2px 0 0; font-size: 14px; line-height: 1.45; }
+.callout { background: #e3efff; color: var(--blue); font-weight: 700; border-radius: 20px; padding: 16px; line-height: 1.5; }
+.policy { background: var(--pale); border-radius: 20px; padding: 16px; margin-top: 12px; }
+.policy b { font-size: 16px; }
+.policy p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; }
 .confirm { display: flex; gap: 8px; padding: 0 16px 14px; }
 .confirm button { flex: 1; height: 40px; border-radius: 12px; font-weight: 700; background: #fff; }
 .confirm .yes { background: var(--error); color: #fff; }
@@ -643,6 +657,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) music
 
 // ---------- icons ----------
 const I = {
+  chevron: '<svg class="i" viewBox="0 0 24 24" style="width:22px;height:22px;color:#6b7690"><path d="M9 5l7 7-7 7"/></svg>',
+  tune: '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
+  help: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.6M12 17h.01"/></svg>',
+  shield: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3l7.5 3v6c0 4.5-3.2 7.8-7.5 9-4.3-1.2-7.5-4.5-7.5-9V6z"/><path d="M12 10v4M12 7.5h.01"/></svg>',
   home: '<svg class="i" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8.5a1.5 1.5 0 0 1-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 0 1 4 19.5z"/></svg>',
   user: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-3.8 4.2-5.5 7.5-5.5s6.3 1.7 7.5 5.5"/></svg>',
   play: '<svg class="i" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></svg>',
@@ -672,7 +690,7 @@ let screen = 'home';
 function go(s) { sfx.click(); show(s); }
 function show(s) {
   screen = s; stopBoard(); hideConfetti();
-  ({ home: renderHome, profile: renderProfile, levels: renderLevels, game: renderGame })[s]();
+  ({ home: renderHome, profile: renderProfile, settings: renderSettings, gameSettings: renderGameSettings, howto: renderHowTo, privacy: renderPrivacy, levels: renderLevels, game: renderGame })[s]();
 }
 const tabbar = active => `<nav class="tabbar">
   <button class="${active === 'home' ? 'on' : ''}" data-tab="home"><span class="ic">${I.home}</span>Home</button>
@@ -715,29 +733,80 @@ function renderProfile() {
   const tier = tierOf(save.unlocked);
   $app.innerHTML = `<div class="screen"><div class="wrap">
     <div class="prof-head"><div class="avatar">${I.user}</div><div><h2>Player</h2><p>${tier.label} tier · Level ${save.unlocked} unlocked</p></div></div>
-    <div class="scroll">
-      <div class="stats4">
-        <div class="st"><b>${cleared()}</b><span>Levels cleared</span></div>
-        <div class="st"><b>${totalStars()}</b><span>Stars earned</span></div>
-        <div class="st"><b>${HINTS_PER_LEVEL}</b><span>Hints per level</span></div>
-        <div class="st"><b>${save.mistakes}</b><span>Total crashes</span></div>
-      </div>
-      <div class="section-title">Settings</div>
-      <div class="settings" id="sets">${settingsRows()}</div>
-      <div class="section-title">Progress</div>
-      <div class="settings" id="reset-box"><button class="set-row" id="reset"><span class="ico danger">${I.reset}</span><span class="lbl"><b class="danger">Reset progress</b><span>Start again from level 1</span></span></button></div>
-    </div>
+    <div class="settings"><button class="set-row" id="open-settings"><span class="ico">${I.gear}</span><span class="lbl"><b>Settings</b><span>Game settings, how to play, privacy policy</span></span>${I.chevron}</button></div>
   </div>${tabbar('profile')}</div>`;
-  bindSettings($('#sets'), renderProfile);
+  $('#open-settings').onclick = () => go('settings');
+  bindTabs();
+}
+
+// Shared frame for pages reached from Profile.
+function subPage(title, back, body) {
+  $app.innerHTML = `<div class="screen"><div class="wrap">
+    <div class="lv-head"><button class="back press" id="bk" aria-label="Back">${I.back}</button><div><h2>${title}</h2></div></div>
+    <div class="scroll">${body}</div>
+  </div>${tabbar('profile')}</div>`;
+  $('#bk').onclick = () => go(back);
+  bindTabs();
+}
+const navRow = (id, icon, title, sub) => `<button class="set-row" id="${id}"><span class="ico">${icon}</span><span class="lbl"><b>${title}</b><span>${sub}</span></span>${I.chevron}</button>`;
+
+function renderSettings() {
+  subPage('Settings', 'profile', `<div class="settings">
+    ${navRow('n-game', I.tune, 'Game settings', 'Sound, vibration, music and progress')}
+    ${navRow('n-how', I.help, 'How to play', 'Goal, controls and the rules of the game')}
+    ${navRow('n-priv', I.shield, 'Privacy policy', 'No permissions asked, no data collected')}
+  </div><p class="fine">Arrow Lock · browser version</p>`);
+  $('#n-game').onclick = () => go('gameSettings');
+  $('#n-how').onclick = () => go('howto');
+  $('#n-priv').onclick = () => go('privacy');
+}
+
+function renderGameSettings() {
+  subPage('Game settings', 'settings', `<div class="section-title">Sound &amp; feel</div>
+    <div class="settings" id="sets">${settingsRows()}</div>
+    <div class="section-title">Progress</div>
+    <div class="settings" id="reset-box"><button class="set-row" id="reset"><span class="ico danger">${I.reset}</span><span class="lbl"><b class="danger">Reset progress</b><span>Start again from level 1</span></span></button></div>`);
+  bindSettings($('#sets'), renderGameSettings);
   $('#reset').onclick = () => {
     sfx.click();
     const box = $('#reset-box');
     if (box.querySelector('.confirm')) return;
-    box.insertAdjacentHTML('beforeend', `<div class="confirm"><button id="no">Cancel</button><button class="yes" id="yes">Reset</button></div>`);
-    $('#no').onclick = () => { sfx.click(); renderProfile(); };
-    $('#yes').onclick = () => { const keep = { sound: save.sound, vibration: save.vibration, music: save.music }; try { localStorage.removeItem(STORE_KEY); } catch (e) {} save = Object.assign(loadSave(), keep); save.stars = ''; save.unlocked = 1; save.current = 1; save.run = null; save.hints = 3; save.mistakes = 0; persist(); sfx.click(); renderProfile(); };
+    box.insertAdjacentHTML('beforeend', `<p class="fine" style="margin:0 16px 10px">This clears your unlocked levels and stars. It cannot be undone.</p><div class="confirm"><button id="no">Cancel</button><button class="yes" id="yes">Reset</button></div>`);
+    $('#no').onclick = () => { sfx.click(); renderGameSettings(); };
+    $('#yes').onclick = () => { const keep = { sound: save.sound, vibration: save.vibration, music: save.music }; try { localStorage.removeItem(STORE_KEY); } catch (e) {} save = Object.assign(loadSave(), keep); save.stars = ''; save.unlocked = 1; save.current = 1; save.run = null; save.hints = HINTS_PER_LEVEL; save.mistakes = 0; persist(); sfx.click(); renderGameSettings(); };
   };
-  bindTabs();
+}
+
+const steps = items => `<div class="steps">${items.map((t, i) => `<div class="step"><span>${i + 1}</span><p>${t}</p></div>`).join('')}</div>`;
+const ruleDiagram = free => `<svg viewBox="0 0 100 60" class="rule">${[0,1,2,3,4].map(x => [0,1,2].map(y => `<circle cx="${10 + x * 20}" cy="${10 + y * 20}" r="1.3" fill="#c3ccda"/>`).join('')).join('')}
+  <path d="M10 50V30H50" fill="none" stroke="${free ? '#1f7aff' : '#ef4444'}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M55 30L48 26V34Z" fill="${free ? '#1f7aff' : '#ef4444'}"/>
+  <path d="M58 30H100" stroke="${free ? '#1f7aff' : '#ef4444'}" stroke-opacity=".35" stroke-width="1.2" stroke-dasharray="3 3"/>
+  ${free ? '' : '<path d="M70 50V14" stroke="#18214a" stroke-width="2.6" stroke-linecap="round"/><path d="M70 8L66 15H74Z" fill="#18214a"/>'}</svg>`;
+
+function renderHowTo() {
+  const T = n => TIERS.find(t => t.key === n);
+  subPage('How to play', 'settings', `<p class="lead">Arrow Lock is a calm logic puzzle. Every board is a picture made of snake-shaped arrows. Your job is to unlock the picture by sending every arrow off the board.</p>
+    <div class="rules2"><div>${ruleDiagram(true)}<span>Free: the path to the edge is clear</span></div><div>${ruleDiagram(false)}<span>Blocked: another arrow is in the way</span></div></div>
+    <div class="section-title">How to play</div>
+    ${steps(['Tap an arrow. It slides forward along its own path and out of the board.', 'An arrow can only leave if nothing stands between its head and the edge, in the direction it points.', 'Clear the free arrows first. Each one you remove opens the way for others.', 'Remove every arrow to finish the picture and complete the level.'])}
+    <div class="section-title">Rules</div>
+    ${steps([`You have ${MAX_LIVES} hearts per level. Tapping a blocked arrow makes it crash and costs one heart.`, `Lose all ${MAX_LIVES} hearts and the level starts again.`, `You get ${HINTS_PER_LEVEL} hints on every level. A hint lights up an arrow that can leave right now. Hints do not carry over.`, 'Stars show how many hearts you kept: 3 hearts left means 3 stars.', 'Clear a level to unlock the next one. Your progress saves automatically.'])}
+    <div class="section-title">Tools</div>
+    ${steps(['Hint (light bulb): shows a safe arrow to tap.', 'Grid (#): shows the rows and columns so you can see which arrows line up.', 'Settings (gear): sound, vibration, music and restart.'])}
+    <div class="section-title">Levels</div>
+    ${steps([`Easy: levels ${T('easy').first}–${T('easy').last}. The first five teach the basics.`, `Hard: levels ${T('hard').first}–${T('hard').last}. Bigger pictures, longer arrows.`, `Expert: levels ${T('expert').first}–${T('expert').last}. The largest, densest boards.`, 'Every level can be solved. A computer check proves it for all 1500.'])}`);
+}
+
+const policy = (title, body) => `<div class="policy"><b>${title}</b><p>${body}</p></div>`;
+function renderPrivacy() {
+  subPage('Privacy policy', 'settings', `<div class="callout">Arrow Lock does not ask you for any permissions and does not collect any information about you.</div>
+    <p class="fine">Last updated: 30 November 2026 · This page covers the browser version.</p>
+    ${policy('Permissions', 'The game never shows a permission request. It does not use your camera, microphone, contacts, location, photos or files. On phones that support it, the browser may give a small vibration when you remove or crash an arrow; this needs no permission and gives the game no access to your information. You can turn vibration off in Game settings.')}
+    ${policy('Information we collect', 'None. There is no account or sign-in, and no ads, analytics or tracking.')}
+    ${policy('What is saved on your device', 'Only your game progress and choices: unlocked levels, stars, the board you are playing, and your sound, vibration, music and grid settings. They are kept in this browser’s own storage on your device and never sent anywhere. Reset progress or clearing your browser data removes them.')}
+    ${policy('Internet', 'The game itself sends nothing. The only things loaded from the internet are the page and its two fonts (Sora and DM Sans, from Google Fonts), which your browser downloads when the page opens.')}
+    ${policy('Children', 'The game is suitable for all ages. Because it collects no information, it collects none from children either.')}
+    ${policy('Changes', 'If this policy ever changes, the new version will be shown here with a new date.')}`);
 }
 
 let levelsTier = null;

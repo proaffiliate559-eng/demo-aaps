@@ -19,6 +19,10 @@ import com.arrowdrift.game.ui.screens.GameScreen
 import com.arrowdrift.game.ui.screens.HomeScreen
 import com.arrowdrift.game.ui.screens.LevelSelectScreen
 import com.arrowdrift.game.ui.screens.ProfileScreen
+import com.arrowdrift.game.ui.screens.SettingsHubScreen
+import com.arrowdrift.game.ui.screens.GameSettingsScreen
+import com.arrowdrift.game.ui.screens.HowToPlayScreen
+import com.arrowdrift.game.ui.screens.PrivacyPolicyScreen
 import com.arrowdrift.game.ui.screens.SplashScreen
 import com.arrowdrift.game.audio.Sfx
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +68,10 @@ class MainActivity : ComponentActivity() {
                     when (screen) {
                         Screen.HOME -> HomeScreen(vm)
                         Screen.PROFILE -> ProfileScreen(vm)
+                        Screen.SETTINGS -> SettingsHubScreen(vm)
+                        Screen.GAME_SETTINGS -> GameSettingsScreen(vm)
+                        Screen.HOW_TO_PLAY -> HowToPlayScreen(vm)
+                        Screen.PRIVACY -> PrivacyPolicyScreen(vm)
                         Screen.LEVELS -> LevelSelectScreen(vm)
                         Screen.GAME -> GameScreen(vm)
                     }
