@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.arrowdrift.game.core.Tier
 import com.arrowdrift.game.game.GameViewModel
 import com.arrowdrift.game.game.Screen
-import com.arrowdrift.game.ui.components.Emblem
+import com.arrowdrift.game.ui.components.LogoMark
 import com.arrowdrift.game.ui.components.GhostButton
 import com.arrowdrift.game.ui.components.PrimaryButton
 import com.arrowdrift.game.ui.components.ProgressBar
@@ -51,7 +51,7 @@ fun HomeScreen(vm: GameViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Emblem(size = 150.dp)
+                LogoMark(size = 140.dp)
                 Spacer(Modifier.height(14.dp))
                 Text("Arrow Drift", fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Title, letterSpacing = (-1).sp)
                 Spacer(Modifier.height(8.dp))

@@ -67,7 +67,7 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 
 /* home */
 .hero { flex: 1; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; min-height: 0; }
-.emblem { width: 150px; height: 150px; }
+.emblem { width: 140px; height: 140px; filter: drop-shadow(0 16px 24px rgba(19, 33, 60, .25)); }
 h1 { font-family: var(--font-display); font-weight: 800; font-size: 38px; letter-spacing: -1px; margin: 4px 0 0; color: #3b4466; line-height: 1.05; }
 .tag { color: var(--muted); margin: 0; line-height: 1.45; font-size: 15px; text-wrap: balance; }
 .home-actions { display: flex; flex-direction: column; gap: 12px; padding: 8px 0 18px; }
@@ -196,12 +196,31 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: 38px; letter
 .thumb-card canvas { width: 100%; height: 100%; display: block; }
 .win .btn-new { margin-top: 18px; width: 100%; max-width: 420px; height: 62px; border-radius: 31px; background: #fff; color: var(--blue); font-weight: 800; font-size: 20px; box-shadow: 0 14px 30px -14px rgba(0, 30, 100, .6); }
 .win .btn-main { margin-top: 8px; height: 48px; padding: 0 24px; color: #fff; font-weight: 700; font-size: 18px; }
+/* splash */
+#splash { position: fixed; inset: 0; z-index: 20; background: #13213C; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; transition: opacity .45s ease; cursor: pointer; }
+#splash.out { opacity: 0; pointer-events: none; }
+#splash .glow { position: absolute; width: 300px; height: 300px; border-radius: 50%; background: radial-gradient(circle, rgba(255,183,3,.22), transparent 70%); animation: fade 1s ease both; top: calc(50% - 230px); }
+#splash svg { width: 200px; height: 200px; position: relative; }
+#splash .lockbody { transform-origin: 545px 650px; animation: pop .6s cubic-bezier(.3,1.6,.5,1) both; }
+#splash .shackle-line { stroke-dasharray: 520; stroke-dashoffset: 520; animation: draw .6s .25s ease forwards; }
+#splash .shackle-head { transform-origin: 635px 480px; transform: scale(0); animation: popin .4s .82s cubic-bezier(.3,1.8,.5,1) forwards; }
+#splash .shackle { animation: lift .55s 1.15s cubic-bezier(.3,1.6,.5,1) forwards; }
+#splash .inner-arrow { animation: nudge .5s 1.18s ease; }
+#splash h1 { color: #F3F1EA; margin: 6px 0 0; opacity: 0; animation: rise .5s 1.3s ease forwards; }
+#splash p { color: #FFB703; font-weight: 700; letter-spacing: 1.5px; margin: 0; opacity: 0; animation: rise .5s 1.4s ease forwards; }
+@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes popin { to { transform: scale(1); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes lift { to { transform: translateY(-70px); } }
+@keyframes nudge { 30% { transform: translateY(-28px); } 100% { transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
 #confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
 @media (max-height: 660px) { .emblem { width: 104px; height: 104px; } h1 { font-size: 30px; } .rb { width: 62px; height: 62px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 </style>
 
 <div id="app"></div>
+<div id="splash" aria-label="Arrow Drift"><div class="glow"></div><svg id="splash-logo" viewBox="163 163 765 765"></svg><h1>Arrow Drift</h1><p>Unlock every arrow</p></div>
 <canvas id="confetti" hidden></canvas>
 
 <script>
@@ -646,13 +665,9 @@ const starSvg = (on, cls = '', off = '#d7deea') => `<svg viewBox="0 0 24 24" cla
 const HEART_PATH = 'M12 21C5 16.5 2.5 12.8 2.5 9a4.8 4.8 0 0 1 9.5-1.2A4.8 4.8 0 0 1 21.5 9c0 3.8-2.5 7.5-9.5 12z';
 const heartSvg = on => `<svg viewBox="0 0 24 24"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a6b"/><stop offset="1" stop-color="#e0182d"/></linearGradient></defs><path d="${HEART_PATH}" fill="${on ? 'url(#hg)' : '#e6ebf3'}"/>${on ? '<ellipse cx="7.8" cy="8.2" rx="2" ry="1.3" fill="rgba(255,255,255,.5)" transform="rotate(-30 7.8 8.2)"/>' : ''}</svg>`;
 // Emblem: a little line-art board with one blue arrow escaping.
-const EMBLEM = `<svg class="emblem" viewBox="0 0 150 150" fill="none" stroke-linecap="round" stroke-linejoin="round">
-<rect x="6" y="6" width="138" height="138" rx="36" fill="#f1f5fb"/>
-<g stroke="${NAVY}" stroke-width="5.5"><path d="M34 112V40h34"/><path d="M50 58v40h30V78"/><path d="M98 112V58H82"/><path d="M116 34v62"/></g>
-<g fill="${NAVY}"><path d="M76 40l-10-6v12z"/><path d="M80 70l-6 10h12z"/><path d="M74 58l10-6v12z"/><path d="M116 26l-6 10h12z"/></g>
-<path d="M50 58V40" stroke="none"/>
-<path d="M66 128h30V116" stroke="${BLUE}" stroke-width="5.5"/><path d="M96 104l-6 10h12z" fill="${BLUE}"/>
-<circle cx="34" cy="128" r="3" fill="#c3ccda"/><circle cx="50" cy="128" r="3" fill="#c3ccda"/><circle cx="116" cy="128" r="3" fill="#c3ccda"/></svg>`;
+// Brand logo (from the supplied App icon PDF): arrow-shaped shackle unlocking a gold padlock.
+const LOCK_PARTS = `<g class="shackle"><path class="shackle-line" d="M456 516V430A89.5 89.5 0 0 1 635 430V470" fill="none" stroke="#F3F1EA" stroke-width="54"/><path class="shackle-head" d="M593 462H677L635 522Z" fill="#F3F1EA"/></g><g class="lockbody"><rect x="366" y="516" width="359" height="269" rx="53" fill="#FFB703"/><path class="inner-arrow" d="M545.5 575L605 647H569V712H522V647H485Z" fill="#13213C"/></g>`;
+const EMBLEM = `<svg class="emblem" viewBox="163 163 765 765" role="img" aria-label="Arrow Drift logo"><rect x="163" y="163" width="765" height="765" rx="166" fill="#13213C"/>${LOCK_PARTS}</svg>`;
 
 // ---------- navigation ----------
 let screen = 'home';
@@ -1129,4 +1144,12 @@ function startConfetti() {
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && screen !== 'home') go('home'); });
 show('home');
+// Animated splash: lock pops in, shackle draws on and lifts open, then the name appears.
+(() => {
+  const sp = document.getElementById('splash');
+  document.getElementById('splash-logo').innerHTML = LOCK_PARTS;
+  const close = () => { if (sp.classList.contains('out')) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 500); };
+  sp.addEventListener('click', close);
+  setTimeout(close, 2400);
+})();
 </script>

@@ -19,6 +19,13 @@ import com.arrowdrift.game.ui.screens.GameScreen
 import com.arrowdrift.game.ui.screens.HomeScreen
 import com.arrowdrift.game.ui.screens.LevelSelectScreen
 import com.arrowdrift.game.ui.screens.ProfileScreen
+import com.arrowdrift.game.ui.screens.SplashScreen
+import com.arrowdrift.game.audio.Sfx
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.arrowdrift.game.ui.theme.ArrowDriftTheme
 
 class MainActivity : ComponentActivity() {
@@ -32,8 +39,21 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
+        // The animated splash runs once per cold start (not after rotation or process restore).
+        val coldStart = savedInstanceState == null
         setContent {
+            var showSplash by rememberSaveable { mutableStateOf(coldStart) }
+            LaunchedEffect(showSplash) {
+                // Light status-bar icons on the navy splash, dark icons on the white app.
+                val bars = if (showSplash) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
             ArrowDriftTheme {
+                if (showSplash) {
+                    SplashScreen(onUnlock = { vm.sound.play(Sfx.HINT) }, onFinished = { showSplash = false })
+                    return@ArrowDriftTheme
+                }
                 AnimatedContent(
                     targetState = vm.screen,
                     transitionSpec = {

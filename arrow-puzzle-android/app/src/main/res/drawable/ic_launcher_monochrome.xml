@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Arrow Drift logo: arrow-shaped shackle opening a gold padlock. Safe-zone centred. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="2.178" android:translateY="1.845" android:scaleX="0.095" android:scaleY="0.095">
+        <path android:pathData="M456,516 L456,430 A89.5,89.5 0 0 1 635,430 L635,470"
+            android:strokeColor="#FFFFFF" android:strokeWidth="54" android:fillColor="#00000000" />
+        <path android:pathData="M593,462 L677,462 L635,522 Z" android:fillColor="#FFFFFF" />
+        <path android:pathData="M419,516 L672,516 A53,53 0 0 1 725,569 L725,732 A53,53 0 0 1 672,785 L419,785 A53,53 0 0 1 366,732 L366,569 A53,53 0 0 1 419,516 Z"
+            android:fillColor="#FFFFFF" />
+        <path android:pathData="M545.5,575 L605,647 L569,647 L569,712 L522,712 L522,647 L485,647 Z" android:fillColor="#000000" />
+    </group>
+</vector>

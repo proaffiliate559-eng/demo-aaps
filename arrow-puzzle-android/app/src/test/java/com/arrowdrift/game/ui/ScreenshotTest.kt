@@ -147,4 +147,30 @@ class ScreenshotTest {
         rule.mainClock.advanceTimeBy(1500)
         snap("08_out_of_hearts")
     }
+
+    @Test
+    fun splashAnimationAndIcon() {
+        rule.mainClock.autoAdvance = false
+        var done = false
+        rule.setContent { ArrowDriftTheme { com.arrowdrift.game.ui.screens.SplashScreen(onUnlock = {}, onFinished = { done = true }) } }
+        for ((t, name) in listOf(150L to "00a_splash_lock", 600L to "00b_splash_shackle", 1050L to "00c_splash_arrowhead", 1900L to "00d_splash_unlocked")) {
+            rule.mainClock.advanceTimeBy(t - rule.mainClock.currentTime % 100000)
+            snap(name)
+        }
+        rule.mainClock.advanceTimeBy(1500)
+        rule.waitForIdle()
+        org.junit.Assert.assertTrue("splash should hand over to the app", done)
+
+        // Render the adaptive launcher icon (masked to a rounded square like most launchers).
+        val app = RuntimeEnvironment.getApplication()
+        val d = androidx.core.content.ContextCompat.getDrawable(app, com.arrowdrift.game.R.mipmap.ic_launcher)!!
+        val px = 432
+        val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val clip = android.graphics.Path().apply { addRoundRect(0f, 0f, px.toFloat(), px.toFloat(), px * 0.22f, px * 0.22f, android.graphics.Path.Direction.CW) }
+        c.clipPath(clip)
+        d.setBounds(0, 0, px, px)
+        d.draw(c)
+        File(outDir, "00_icon.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 }
