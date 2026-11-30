@@ -1,27 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PRODUCTS, getProduct, formatPrice } from "@/lib/products";
+import { formatPrice } from "@/lib/products";
+import { getProduct, listProducts } from "@/lib/db";
 import { ProductImage } from "@/components/ProductImage";
 import { ProductCard } from "@/components/ProductCard";
 import { AddToCart } from "@/components/AddToCart";
+import { BRAND } from "@/lib/brand";
 
 type P = Promise<{ slug: string }>;
 
-export function generateStaticParams() {
-  return PRODUCTS.map((p) => ({ slug: p.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: P }): Promise<Metadata> {
-  const p = getProduct((await params).slug);
+  const p = await getProduct((await params).slug);
   return p ? { title: p.name, description: p.description } : {};
 }
 
 export default async function ProductPage({ params }: { params: P }) {
-  const product = getProduct((await params).slug);
+  const product = await getProduct((await params).slug);
   if (!product) notFound();
-  const related = PRODUCTS.filter((p) => p.slug !== product.slug && p.category === product.category)
-    .concat(PRODUCTS.filter((p) => p.category !== product.category))
+  const all = await listProducts();
+  const related = all.filter((p) => p.slug !== product.slug && p.category === product.category)
+    .concat(all.filter((p) => p.category !== product.category))
     .slice(0, 4);
 
   return (
@@ -52,9 +53,9 @@ export default async function ProductPage({ params }: { params: P }) {
 
           <div className="mt-10 divide-y divide-line border-y border-line">
             {[
-              { t: "Details", body: <ul className="list-disc space-y-1 pl-5">{product.details.map((d) => <li key={d}>{d}</li>)}</ul> },
-              { t: "Fabric & care", body: <p>{product.fabric}</p> },
-              { t: "Shipping & returns", body: <p>Free shipping on orders above ₹2,999. Delivered in 3–6 working days. Free exchanges and returns within 15 days.</p> },
+              ...(product.details.length ? [{ t: "Details", body: <ul className="list-disc space-y-1 pl-5">{product.details.map((d) => <li key={d}>{d}</li>)}</ul> }] : []),
+              ...(product.fabric ? [{ t: "Fabric & care", body: <p>{product.fabric}</p> }] : []),
+              { t: "Shipping & returns", body: <p>Free shipping on orders above ₹{BRAND.freeShippingOver.toLocaleString("en-IN")}. Delivered in 3–6 working days. Free exchanges and returns within 15 days.</p> },
             ].map((s, i) => (
               <details key={s.t} open={i === 0} className="group py-5">
                 <summary className="caps flex cursor-pointer list-none items-center justify-between">
@@ -70,6 +71,7 @@ export default async function ProductPage({ params }: { params: P }) {
       <section className="mt-24">
         <h2 className="font-serif text-4xl">You may also like</h2>
         <div className="mt-8 grid grid-cols-2 gap-x-3 gap-y-10 md:grid-cols-4 md:gap-x-5">
+          {related.length === 0 && <p className="text-stone">More products coming soon.</p>}
           {related.map((p) => <ProductCard key={p.slug} product={p} />)}
         </div>
       </section>

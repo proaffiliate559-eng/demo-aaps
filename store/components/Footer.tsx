@@ -7,7 +7,7 @@ export function Footer() {
     <footer className="mt-24 bg-ink text-ivory">
       <div className="mx-auto grid max-w-[1440px] gap-12 px-4 py-16 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-10">
         <div>
-          <div className="font-serif text-3xl tracking-[0.3em]">{BRAND.name}</div>
+          <div className="font-serif text-3xl tracking-[0.08em]">{BRAND.name}</div>
           <p className="mt-4 max-w-xs text-sm text-ivory/60">{BRAND.tagline} Considered clothing in natural fabrics, designed to be kept.</p>
           <div className="mt-8 max-w-sm"><Newsletter dark /></div>
         </div>

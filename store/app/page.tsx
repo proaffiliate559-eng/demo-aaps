@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { ArrowRight, Leaf, RotateCcw, Truck } from "lucide-react";
-import { CATEGORIES, PRODUCTS } from "@/lib/products";
+import { CATEGORIES } from "@/lib/products";
+import { listProducts } from "@/lib/db";
 import { ProductCard } from "@/components/ProductCard";
 import { Newsletter } from "@/components/Newsletter";
 import { BRAND } from "@/lib/brand";
 
-export default function Home() {
-  const arrivals = PRODUCTS.slice(0, 4);
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const arrivals = (await listProducts()).slice(0, 4);
   return (
     <>
       {/* Hero */}
@@ -50,6 +53,7 @@ export default function Home() {
           </div>
           <Link href="/shop" className="caps flex items-center gap-2 hover:text-accent">Shop all <ArrowRight size={14} /></Link>
         </div>
+        {arrivals.length === 0 && <p className="mt-10 text-stone">New products are coming soon.</p>}
         <div className="mt-10 grid grid-cols-2 gap-x-3 gap-y-10 md:grid-cols-4 md:gap-x-5">
           {arrivals.map((p) => <ProductCard key={p.slug} product={p} />)}
         </div>

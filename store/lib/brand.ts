@@ -1,8 +1,8 @@
 // Change the brand here — it is used across the whole store.
 export const BRAND = {
-  name: "AURELLE",
+  name: "ABBFashion",
   tagline: "Quietly made. Endlessly worn.",
-  email: "hello@aurelle.in",
+  email: "hello@abbfashion.in",
   freeShippingOver: 2999,
   shippingFee: 149,
 };

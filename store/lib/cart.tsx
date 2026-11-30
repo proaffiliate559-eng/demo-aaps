@@ -1,11 +1,16 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { getProduct, type Product } from "./products";
+import type { Product } from "./products";
 
-export type CartLine = { slug: string; size: string; color: string; qty: number };
+// Products can be added/deleted by the admin, so each cart line keeps a small copy of what it needs to display.
+export type CartProduct = Pick<Product, "slug" | "name" | "price" | "image" | "tone" | "colors">;
+export type CartLine = { slug: string; size: string; color: string; qty: number; product: CartProduct };
+
+export const snapshot = (p: Product): CartProduct => ({ slug: p.slug, name: p.name, price: p.price, image: p.image, tone: p.tone, colors: p.colors });
+
 type Ctx = {
-  lines: (CartLine & { product: Product })[];
+  lines: CartLine[];
   count: number;
   subtotal: number;
   open: boolean;
@@ -17,17 +22,18 @@ type Ctx = {
 };
 
 const CartContext = createContext<Ctx | null>(null);
-const KEY = "aurelle-cart-v1";
+const KEY = "abbfashion-cart-v1";
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [raw, setRaw] = useState<CartLine[]>([]);
+  const [lines, setLines] = useState<CartLine[]>([]);
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     try {
       const s = localStorage.getItem(KEY);
-      if (s) setRaw(JSON.parse(s));
+      const parsed = s ? JSON.parse(s) : [];
+      if (Array.isArray(parsed)) setLines(parsed.filter((l) => l?.product?.name && typeof l.product.price === "number"));
     } catch {}
     setLoaded(true);
   }, []);
@@ -35,44 +41,36 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loaded) return;
     try {
-      localStorage.setItem(KEY, JSON.stringify(raw));
+      localStorage.setItem(KEY, JSON.stringify(lines));
     } catch {}
-  }, [raw, loaded]);
+  }, [lines, loaded]);
 
   const add = useCallback((line: CartLine) => {
-    setRaw((prev) => {
+    setLines((prev) => {
       const i = prev.findIndex((l) => l.slug === line.slug && l.size === line.size && l.color === line.color);
       if (i === -1) return [...prev, line];
       const next = [...prev];
-      next[i] = { ...next[i], qty: Math.min(10, next[i].qty + line.qty) };
+      next[i] = { ...next[i], product: line.product, qty: Math.min(10, next[i].qty + line.qty) };
       return next;
     });
     setOpen(true);
   }, []);
 
   const update = useCallback((i: number, qty: number) => {
-    setRaw((prev) => (qty <= 0 ? prev.filter((_, j) => j !== i) : prev.map((l, j) => (j === i ? { ...l, qty: Math.min(10, qty) } : l))));
+    setLines((prev) => (qty <= 0 ? prev.filter((_, j) => j !== i) : prev.map((l, j) => (j === i ? { ...l, qty: Math.min(10, qty) } : l))));
   }, []);
-  const remove = useCallback((i: number) => setRaw((prev) => prev.filter((_, j) => j !== i)), []);
-  const clear = useCallback(() => setRaw([]), []);
+  const remove = useCallback((i: number) => setLines((prev) => prev.filter((_, j) => j !== i)), []);
+  const clear = useCallback(() => setLines([]), []);
 
-  const value = useMemo(() => {
-    const lines = raw.flatMap((l) => {
-      const product = getProduct(l.slug);
-      return product ? [{ ...l, product }] : [];
-    });
-    return {
+  const value = useMemo(
+    () => ({
       lines,
       count: lines.reduce((a, l) => a + l.qty, 0),
       subtotal: lines.reduce((a, l) => a + l.qty * l.product.price, 0),
-      open,
-      setOpen,
-      add,
-      update,
-      remove,
-      clear,
-    };
-  }, [raw, open, add, update, remove, clear]);
+      open, setOpen, add, update, remove, clear,
+    }),
+    [lines, open, add, update, remove, clear],
+  );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

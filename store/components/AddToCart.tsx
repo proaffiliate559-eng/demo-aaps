@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { useCart } from "@/lib/cart";
+import { snapshot, useCart } from "@/lib/cart";
 import type { Product } from "@/lib/products";
+import { BRAND } from "@/lib/brand";
 
 export function AddToCart({ product }: { product: Product }) {
   const { add } = useCart();
@@ -39,12 +40,12 @@ export function AddToCart({ product }: { product: Product }) {
 
       <button
         className="btn btn-dark mt-6 w-full"
-        onClick={() => { if (!size) { setError(true); return; } add({ slug: product.slug, size, color, qty: 1 }); }}
+        onClick={() => { if (!size) { setError(true); return; } add({ slug: product.slug, size, color, qty: 1, product: snapshot(product) }); }}
       >
         Add to bag
       </button>
       <ul className="mt-5 space-y-2 text-sm text-stone">
-        <li className="flex items-center gap-2"><Check size={14} /> Free shipping above ₹2,999</li>
+        <li className="flex items-center gap-2"><Check size={14} /> Free shipping above ₹{BRAND.freeShippingOver.toLocaleString("en-IN")}</li>
         <li className="flex items-center gap-2"><Check size={14} /> Cash on delivery available</li>
       </ul>
     </div>

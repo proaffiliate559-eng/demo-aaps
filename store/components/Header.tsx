@@ -29,7 +29,7 @@ export function Header() {
             <Link key={c.id} href={`/shop?category=${c.id}`} className="caps hidden hover:text-accent lg:inline">{c.label}</Link>
           ))}
         </nav>
-        <Link href="/" className="font-serif text-2xl tracking-[0.3em] md:text-[28px]">{BRAND.name}</Link>
+        <Link href="/" className="font-serif text-2xl tracking-[0.08em] md:text-[28px]">{BRAND.name}</Link>
         <div className="flex items-center justify-end gap-5">
           <Link href="/shop" aria-label="Search" className="hidden sm:block"><Search size={20} strokeWidth={1.5} /></Link>
           <button aria-label="Account" className="hidden sm:block"><User size={20} strokeWidth={1.5} /></button>
@@ -45,7 +45,7 @@ export function Header() {
       {menu && (
         <div className="fixed inset-0 z-50 bg-ivory md:hidden">
           <div className="flex h-16 items-center justify-between border-b border-line px-4">
-            <span className="font-serif text-2xl tracking-[0.3em]">{BRAND.name}</span>
+            <span className="font-serif text-2xl tracking-[0.08em]">{BRAND.name}</span>
             <button aria-label="Close menu" onClick={() => setMenu(false)}><X size={22} strokeWidth={1.5} /></button>
           </div>
           <nav className="flex flex-col px-4 py-6">

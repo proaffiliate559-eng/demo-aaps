@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Product } from "@/lib/products";
 
-export function ProductImage({ product, className = "", priority = false }: { product: Product; className?: string; priority?: boolean }) {
+type ImageProduct = Pick<Product, "name" | "image" | "tone" | "colors">;
+
+export function ProductImage({ product, className = "", priority = false }: { product: ImageProduct; className?: string; priority?: boolean }) {
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
   // onError can fire before hydration, so also check the element once mounted.
@@ -13,7 +15,7 @@ export function ProductImage({ product, className = "", priority = false }: { pr
   }, []);
   const showImg = product.image && !failed;
   return (
-    <div className={`relative overflow-hidden ${className}`} style={{ background: product.tone }}>
+    <div className={`@container relative overflow-hidden ${className}`} style={{ background: product.tone }}>
       {showImg ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -26,8 +28,8 @@ export function ProductImage({ product, className = "", priority = false }: { pr
         />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
-          <span className="font-serif text-5xl font-light text-ink/25">{product.name.charAt(0)}</span>
-          <span className="caps text-[10px] text-ink/35">{product.colors[0].name}</span>
+          <span className="font-serif text-3xl font-light text-ink/25 @[10rem]:text-5xl">{product.name.charAt(0)}</span>
+          <span className="caps hidden text-[10px] text-ink/35 @[10rem]:block">{product.colors[0]?.name}</span>
         </div>
       )}
     </div>

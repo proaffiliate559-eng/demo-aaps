@@ -1,20 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CATEGORIES, PRODUCTS, type Category } from "@/lib/products";
+import { CATEGORIES } from "@/lib/products";
+import { listProducts } from "@/lib/db";
 import { ProductCard } from "@/components/ProductCard";
 import { SortSelect } from "@/components/SortSelect";
 
 export const metadata: Metadata = { title: "Shop" };
+export const dynamic = "force-dynamic";
 
 type SP = Promise<{ category?: string; sort?: string }>;
 
 export default async function Shop({ searchParams }: { searchParams: SP }) {
   const { category, sort = "featured" } = await searchParams;
   const active = CATEGORIES.find((c) => c.id === category);
-  let items = active ? PRODUCTS.filter((p) => p.category === (active.id as Category)) : [...PRODUCTS];
+  const all = await listProducts();
+  const items = active ? all.filter((p) => p.category === active.id) : [...all];
+  if (sort === "featured") items.sort((a, b) => Number(b.badge === "Bestseller") - Number(a.badge === "Bestseller"));
   if (sort === "price-asc") items.sort((a, b) => a.price - b.price);
   if (sort === "price-desc") items.sort((a, b) => b.price - a.price);
-  if (sort === "new") items = [...items.filter((p) => p.badge === "New"), ...items.filter((p) => p.badge !== "New")];
+  // "new" = listProducts order (newest first)
 
   const chip = (id: string | undefined, label: string) => {
     const on = (id ?? "") === (active?.id ?? "");
@@ -48,6 +52,7 @@ export default async function Shop({ searchParams }: { searchParams: SP }) {
         </div>
       </div>
 
+      {items.length === 0 && <p className="mt-16 text-center text-stone">No products in this category yet.</p>}
       <div className="mt-10 grid grid-cols-2 gap-x-3 gap-y-12 md:grid-cols-3 md:gap-x-5 xl:grid-cols-4">
         {items.map((p) => <ProductCard key={p.slug} product={p} />)}
       </div>
