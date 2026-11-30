@@ -55,3 +55,13 @@ for (const n of [1, 10, 50, 150, 300, 400, 550, 700, 800, 950, 1100, 1200, 1350,
   }
   console.log('shape rules OK; level 5 arrows', E3.generateLevel(5).arrows.length, 'level 6 arrows', E3.generateLevel(6).arrows.length);
 }
+{
+  const E4 = require(process.argv[2]); let prev = 0;
+  for (let n = 1; n <= E4.TOTAL_LEVELS; n++) {
+    const c = E4.generateLevel(n).arrows.length;
+    if (c !== E4.arrowTarget(n)) throw new Error(`level ${n}: ${c} arrows, expected ${E4.arrowTarget(n)}`);
+    if (c < prev) throw new Error(`level ${n} has fewer arrows than level ${n - 1}`);
+    prev = c;
+  }
+  console.log('arrow counts exact and never decreasing; L6', E4.arrowTarget(6), 'L1500', E4.arrowTarget(1500));
+}

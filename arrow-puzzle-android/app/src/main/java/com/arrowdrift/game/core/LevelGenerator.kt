@@ -44,8 +44,7 @@ object LevelGenerator {
             if (best == null && attempts % 25 == 0) relax++
             if (attempts > 400) error("level $number could not be generated")
             val built = build(spec, rng, relax) ?: continue
-            val score = abs(built.depth - spec.targetDepth) * 8.0 +
-                (if (spec.targetArrows > 0) abs(built.arrows.size - spec.targetArrows) * 0.6 else 0.0) - built.coverage * 6.0
+            val score = abs(built.depth - spec.targetDepth) * 8.0 - built.coverage * 6.0
             if (score < bestScore) {
                 bestScore = score
                 best = built
@@ -187,9 +186,59 @@ object LevelGenerator {
         }
         if (!result.solvable || current.size < 2) return null
 
+        // ---- 4. hit the exact arrow count for this level -----------------------------------
+        current = adjustCount(w, h, current, spec.targetArrows, spec.maxLen + 3, rng) ?: return null
+        result = Solver.solve(w, h, current)
+        if (!result.solvable) return null
+
         val coverage = current.sumOf { it.length }.toDouble() / activeCells.size
         if (coverage < density * 0.85) return null
         return Built(current, result.depth, coverage, mask)
+    }
+
+    /**
+     * Splits long arrows (to add arrows) or joins touching ones (to remove arrows) until the
+     * board has exactly [target] arrows. Every change is kept only if the board stays solvable.
+     */
+    private fun adjustCount(w: Int, h: Int, start: List<Arrow>, target: Int, maxJoined: Int, rng: Random): List<Arrow>? {
+        fun reindex(list: List<Arrow>) = list.mapIndexed { i, a -> Arrow(i, a.cells) }
+        fun oriented(cells: List<Cell>): List<Arrow> =
+            listOf(cells, cells.reversed()).shuffled(rng).map { Arrow(0, it) }.filter { !Solver.selfBlocked(w, h, it) }
+        fun adjacent(a: Cell, b: Cell) = kotlin.math.abs(a.x - b.x) + kotlin.math.abs(a.y - b.y) == 1
+        var cur = start
+        var guard = 0
+        while (cur.size != target && guard++ < 600) {
+            var changed = false
+            if (cur.size < target) {
+                // Split one of the longest arrows into two pieces of at least two cells.
+                val candidates = cur.filter { it.length >= 4 }.map { it to it.length + rng.nextInt(3) }.sortedByDescending { it.second }.map { it.first }.take(8)
+                loop@ for (a in candidates) {
+                    val cut = (a.length / 2 + rng.nextInt(-1, 2)).coerceIn(2, a.length - 2)
+                    for (p1 in oriented(a.cells.subList(0, cut))) for (p2 in oriented(a.cells.subList(cut, a.length))) {
+                        val trial = reindex(cur.filter { it !== a } + p1 + p2)
+                        if (Solver.solve(w, h, trial).solvable) { cur = trial; changed = true; break@loop }
+                    }
+                }
+            } else {
+                // Join two arrows whose ends touch into one longer arrow.
+                val order = cur.shuffled(rng)
+                loop@ for (a in order) for (b in order) {
+                    if (a === b || a.length + b.length > maxJoined) continue
+                    val joined = when {
+                        adjacent(a.cells.last(), b.cells.first()) -> a.cells + b.cells
+                        adjacent(a.cells.last(), b.cells.last()) -> a.cells + b.cells.reversed()
+                        adjacent(a.cells.first(), b.cells.first()) -> a.cells.reversed() + b.cells
+                        else -> continue
+                    }
+                    for (j in oriented(joined)) {
+                        val trial = reindex(cur.filter { it !== a && it !== b } + j)
+                        if (Solver.solve(w, h, trial).solvable) { cur = trial; changed = true; break@loop }
+                    }
+                }
+            }
+            if (!changed) return null
+        }
+        return if (cur.size == target) cur else null
     }
 
     private inline fun pickNext(

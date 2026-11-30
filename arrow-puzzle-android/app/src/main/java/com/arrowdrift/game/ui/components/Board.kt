@@ -208,13 +208,33 @@ fun Board(
         val introA = intro.value
 
         drawSilhouette(level, g, Palette.Silhouette.copy(alpha = introA))
-        if (gridOn) drawGrid(level, g, Palette.Pale2.copy(alpha = introA))
+        if (gridOn) drawGrid(level, g, Color(0xFFC3D1E8).copy(alpha = introA))
         level.hole?.let { drawBunny(g, it, introA) }
 
         // Grey dots mark cells that arrows have already left.
         for (id in removed) {
             if (exits.containsKey(id)) continue
             for (c in level.arrows[id].cells) drawCircle(Palette.Dot, max(1.5f, cell * 0.07f), g.center(c.x, c.y))
+        }
+
+        // Grid mode: a dotted guide from every arrow's head to the board edge, in the direction it
+        // will travel. All guides look the same, so the player still has to spot what blocks them.
+        if (gridOn) {
+            val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(cell * 0.14f, cell * 0.14f))
+            for (a in level.arrows) {
+                if (a.id in removed || bumps.containsKey(a.id)) continue
+                val hd = g.center(a.head.x, a.head.y)
+                val start = Offset(hd.x + a.dir.dx * cell * 0.62f, hd.y + a.dir.dy * cell * 0.62f)
+                val end = when (a.dir) {
+                    com.arrowdrift.game.core.Dir.UP -> Offset(hd.x, g.oy)
+                    com.arrowdrift.game.core.Dir.DOWN -> Offset(hd.x, g.oy + level.height * cell)
+                    com.arrowdrift.game.core.Dir.LEFT -> Offset(g.ox, hd.y)
+                    com.arrowdrift.game.core.Dir.RIGHT -> Offset(g.ox + level.width * cell, hd.y)
+                }
+                if ((end - start).getDistance() > cell * 0.2f) {
+                    drawLine(Palette.Muted.copy(alpha = 0.45f * introA), start, end, max(1.2f, cell * 0.045f), StrokeCap.Round, pathEffect = dash)
+                }
+            }
         }
 
         val n = level.arrows.size

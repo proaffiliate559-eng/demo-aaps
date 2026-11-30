@@ -1,5 +1,6 @@
 package com.arrowdrift.game.core
 
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -66,35 +67,33 @@ object Difficulty {
         val out = ArrayList<Shape>(Level.TOTAL_LEVELS)
         var block = 0
         while (out.size < Level.TOTAL_LEVELS - TUTORIAL_LEVELS) {
-            val perm = set.shuffled(Random(block * 7919L + 17)).toMutableList()
-            if (out.isNotEmpty() && perm[0] == out.last()) { val t = perm[0]; perm[0] = perm[1]; perm[1] = t }
-            out += perm
+            val perm = set.shuffled(Random(block * 7919L + 17))
+            for (s in perm) {
+                if (out.size >= Level.TOTAL_LEVELS - TUTORIAL_LEVELS) break
+                val n = TUTORIAL_LEVELS + 1 + out.size
+                val prev = out.lastOrNull()
+                // Thin pictures on the biggest boards cannot hold enough arrows; swap in one that can.
+                val pick = if (s != prev && fits(n, s)) s
+                else (perm + set).firstOrNull { it != prev && fits(n, it) } ?: set.filter { it != prev }.maxBy { layout(n, it).cells }
+                out += pick
+            }
             block++
         }
         out
     }
 
-    fun pictureFor(number: Int): Shape = pictureSequence[number - TUTORIAL_LEVELS - 1]
+    private class Layout(val w: Int, val h: Int, val cells: Double, val t: Float, val wave: Int, val curve: Curve)
 
-    fun specFor(number: Int, seed: Long): LevelSpec {
-        require(number in 1..Level.TOTAL_LEVELS)
-        if (number <= TUTORIAL_LEVELS) {
-            // Tutorial ramp: tiny boards that teach "clear lane = free arrow".
-            return LevelSpec(
-                number, 3 + (number - 1) / 2, 4 + (number - 1) / 2, 2, 3 + number / 3, 0.8f,
-                0.6f + number * 0.04f, Shape.RECT, candidates = 3, targetDepth = 1 + number / 2, targetArrows = 0,
-            )
-        }
+    /** Board size and playable cell count for level [number] drawn as [shape]. */
+    private fun layout(number: Int, shape: Shape): Layout {
         val tier = Tier.forLevel(number)
         val c = curves.getValue(tier)
         val first = if (tier == Tier.EASY) TUTORIAL_LEVELS + 1 else tier.firstLevel
         val t = (number - first).toFloat() / (tier.lastLevel - first)
         val wave = when (number % 10) { 0 -> 1; 1 -> -1; else -> 0 }
-        val mix = Random(seed xor 0x9E3779B9L)
+        val mix = Random(LevelGenerator.seedFor(number) xor 0x9E3779B9L)
         val w = (c.w.at(t) + wave * 0.6f + mix.nextFloat() * 0.8f - 0.4f).roundToInt().coerceIn(3, MAX_W)
         val h = (c.h.at(t) + wave * 0.8f + mix.nextFloat() - 0.5f).roundToInt().coerceIn(4, MAX_H)
-        val shape = pictureFor(number)
-
         // Silhouettes drop cells, so enlarge the box (up to the max board) to keep the playable area.
         var bw = w
         var bh = h
@@ -104,14 +103,50 @@ object Difficulty {
             bw = min(MAX_W, bw + 1)
             bh = min(MAX_H, bh + 1)
         }
-        val minLen = c.minLen.at(t).roundToInt()
-        val maxLen = max(minLen + 1, floor(c.maxLen.at(t) + wave * 0.5f).toInt())
+        val density = min(1f, c.density.at(t))
+        return Layout(bw, bh, shape.mask(bw, bh, Random(1)).count { it } * density.toDouble(), t, wave, c)
+    }
+
+    /** A board can hold the level's arrows if there are about three cells per arrow. */
+    private fun fits(number: Int, shape: Shape) = layout(number, shape).cells >= arrowTarget(number) * 3.0
+
+    /**
+     * Exact number of arrows on every level. It never goes down from one level to the next:
+     * 3-8 in the tutorial, 20 at level 6, rising steadily to 110 at level 1500.
+     */
+    fun arrowTarget(number: Int): Int {
+        if (number <= TUTORIAL_LEVELS) return intArrayOf(3, 4, 5, 6, 8)[number - 1]
+        val f = (number - TUTORIAL_LEVELS - 1).toDouble() / (Level.TOTAL_LEVELS - TUTORIAL_LEVELS - 1)
+        return (20 + 90 * f.pow(0.9)).roundToInt()
+    }
+
+    fun pictureFor(number: Int): Shape = pictureSequence[number - TUTORIAL_LEVELS - 1]
+
+    @Suppress("UNUSED_PARAMETER")
+    fun specFor(number: Int, seed: Long): LevelSpec {
+        require(number in 1..Level.TOTAL_LEVELS)
+        if (number <= TUTORIAL_LEVELS) {
+            // Tutorial ramp: tiny boards that teach "clear lane = free arrow".
+            return LevelSpec(
+                number, 3 + (number - 1) / 2, 4 + (number - 1) / 2, 2, 3 + number / 3, 0.8f,
+                0.6f + number * 0.04f, Shape.RECT, candidates = 3, targetDepth = 1 + number / 2, targetArrows = arrowTarget(number),
+            )
+        }
+        val shape = pictureFor(number)
+        val lay = layout(number, shape)
+        val c = lay.curve
+        val t = lay.t
+        // Arrow lengths follow from the exact arrow count: cells to fill / arrows wanted.
+        val target = arrowTarget(number)
+        val avgLen = max(2.2, lay.cells / target.toDouble())
+        val minLen = max(2, floor(avgLen * 0.6).toInt())
+        val maxLen = max(minLen + 1, ceil(avgLen * 1.5).toInt())
         return LevelSpec(
-            number = number, width = bw, height = bh, minLen = minLen, maxLen = maxLen,
+            number = number, width = lay.w, height = lay.h, minLen = minLen, maxLen = maxLen,
             straightness = c.straight.at(t), density = min(1f, c.density.at(t)), shape = shape,
             candidates = c.candidates,
-            targetDepth = max(1, (c.depth.at(t) + wave * 1.5f).roundToInt()),
-            targetArrows = (18 + 62 * ((number - TUTORIAL_LEVELS - 1) / (Level.TOTAL_LEVELS - TUTORIAL_LEVELS - 1.0)).pow(0.8)).roundToInt(),
+            targetDepth = max(1, (c.depth.at(t) + lay.wave * 1.5f).roundToInt()),
+            targetArrows = target,
         )
     }
 }

@@ -136,4 +136,13 @@ class LevelGeneratorTest {
         val avg = { from: Int -> levels.subList(from - 1, from + 49).map { it.arrows.size }.average() }
         assertTrue(avg(6) < avg(400)); assertTrue(avg(400) < avg(900)); assertTrue(avg(900) < avg(1400))
     }
+
+    @Test
+    fun arrowCountNeverDropsAsLevelsGoUp() {
+        for (n in 1..Level.TOTAL_LEVELS) {
+            assertEquals("level $n arrow count", Difficulty.arrowTarget(n), levels[n - 1].arrows.size)
+            if (n > 1) assertTrue("level $n has fewer arrows than level ${n - 1}", levels[n - 1].arrows.size >= levels[n - 2].arrows.size)
+        }
+        println("arrows: L1=${levels[0].arrows.size} L5=${levels[4].arrows.size} L6=${levels[5].arrows.size} L100=${levels[99].arrows.size} L750=${levels[749].arrows.size} L1500=${levels[1499].arrows.size}")
+    }
 }

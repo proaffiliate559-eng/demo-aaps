@@ -309,6 +309,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         gridOn = !gridOn
         repo.gridOn = gridOn
         sound.play(Sfx.CLICK)
+        if (status == Status.PLAYING) {
+            showToast(if (gridOn) "Grid on: dotted lines show each arrow's path" else "Grid off", error = false)
+        }
     }
 
     fun toggleSound() {

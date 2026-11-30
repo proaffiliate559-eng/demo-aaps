@@ -176,24 +176,14 @@ const CURVES = {
 };
 // Shuffled once per block; a block never starts with the shape the previous one ended on,
 // so neighbouring levels always show different pictures.
-const PICTURE_SEQ = (() => {
-  const out = []; let block = 0;
-  while (out.length < TOTAL_LEVELS - TUTORIAL) {
-    const perm = mulberry32(block * 7919 + 17).shuffle(PICTURE_SET);
-    if (out.length && perm[0] === out[out.length - 1]) [perm[0], perm[1]] = [perm[1], perm[0]];
-    out.push(...perm); block++;
-  }
-  return out;
-})();
-const lerp = (r, t) => r[0] + (r[1] - r[0]) * t;
-
-function seedFor(n) { return (Math.imul(n, 2654435761) ^ 0x5bd1e995) >>> 0; }
-
-function specFor(n) {
-  if (n <= TUTORIAL) {
-    return { w: 3 + Math.floor((n - 1) / 2), h: 4 + Math.floor((n - 1) / 2), minLen: 2, maxLen: 3 + Math.floor(n / 3), straight: 0.8,
-      density: 0.6 + n * 0.04, shape: 'rect', cand: 3, target: 1 + Math.floor(n / 2) };
-  }
+// Exact arrow count per level; it never goes down from one level to the next (3..8, then 20 -> 110).
+function arrowTarget(n) {
+  if (n <= TUTORIAL) return [3, 4, 5, 6, 8][n - 1];
+  const f = (n - TUTORIAL - 1) / (TOTAL_LEVELS - TUTORIAL - 1);
+  return Math.round(20 + 90 * Math.pow(f, 0.9));
+}
+// Board size and playable cells for level n drawn as a given shape.
+function layout(n, shape) {
   const tier = tierOf(n), c = CURVES[tier.key];
   const first = tier.key === 'easy' ? TUTORIAL + 1 : tier.first;
   const t = (n - first) / (tier.last - first);
@@ -201,19 +191,93 @@ function specFor(n) {
   const mix = mulberry32(seedFor(n) ^ 0x9e3779b9);
   const w = Math.min(MAX_W, Math.max(3, Math.round(lerp(c.w, t) + wave * 0.6 + mix() * 0.8 - 0.4)));
   const h = Math.min(MAX_H, Math.max(4, Math.round(lerp(c.h, t) + wave * 0.8 + mix() - 0.5)));
-  const shape = PICTURE_SEQ[n - TUTORIAL - 1];
-  // Silhouettes drop cells, so enlarge the box (up to the max board) to keep the playable area.
   let W = w, H = h;
+  const count = (W2, H2) => { let on = 0; for (const v of shapeMask(shape, W2, H2, mulberry32(1))) on += v; return on; };
   for (let k = 0; k < 6; k++) {
-    const m = shapeMask(shape, W, H, mulberry32(1));
-    let on = 0; for (const v of m) on += v;
-    if (on >= w * h * 0.92 || (W >= MAX_W && H >= MAX_H)) break;
+    if (count(W, H) >= w * h * 0.92 || (W >= MAX_W && H >= MAX_H)) break;
     W = Math.min(MAX_W, W + 1); H = Math.min(MAX_H, H + 1);
   }
-  const minLen = Math.round(lerp(c.minLen, t));
-  const maxLen = Math.max(minLen + 1, Math.floor(lerp(c.maxLen, t) + wave * 0.5));
-  return { w: W, h: H, targetArrows: Math.round(18 + 62 * Math.pow((n - TUTORIAL - 1) / (TOTAL_LEVELS - TUTORIAL - 1), 0.8)), minLen, maxLen, straight: lerp(c.straight, t),
-    density: Math.min(1, lerp(c.density, t)), shape, cand: c.cand, target: Math.max(1, Math.round(lerp(c.depth, t) + wave * 1.5)) };
+  const density = Math.min(1, lerp(c.density, t));
+  return { w: W, h: H, cells: count(W, H) * density, t, wave, c, density };
+}
+const fits = (n, shape) => layout(n, shape).cells >= arrowTarget(n) * 3;
+// Shuffled per block; never the same picture twice in a row; thin pictures that cannot hold
+// the level's arrows are swapped for one that can.
+let _pictureSeq = null;
+function pictureSeq() {
+  if (_pictureSeq) return _pictureSeq;
+  const out = []; let block = 0;
+  while (out.length < TOTAL_LEVELS - TUTORIAL) {
+    const perm = mulberry32(block * 7919 + 17).shuffle(PICTURE_SET);
+    for (const sh of perm) {
+      if (out.length >= TOTAL_LEVELS - TUTORIAL) break;
+      const n = TUTORIAL + 1 + out.length, prev = out[out.length - 1];
+      let pick = sh;
+      if (pick === prev || !fits(n, pick)) {
+        pick = [...perm, ...PICTURE_SET].find(x => x !== prev && fits(n, x))
+          || PICTURE_SET.filter(x => x !== prev).sort((a, b2) => layout(n, b2).cells - layout(n, a).cells)[0];
+      }
+      out.push(pick);
+    }
+    block++;
+  }
+  return (_pictureSeq = out);
+}
+const lerp = (r, t) => r[0] + (r[1] - r[0]) * t;
+
+function seedFor(n) { return (Math.imul(n, 2654435761) ^ 0x5bd1e995) >>> 0; }
+
+function specFor(n) {
+  if (n <= TUTORIAL) {
+    return { w: 3 + Math.floor((n - 1) / 2), h: 4 + Math.floor((n - 1) / 2), minLen: 2, maxLen: 3 + Math.floor(n / 3), straight: 0.8,
+      density: 0.6 + n * 0.04, shape: 'rect', cand: 3, target: 1 + Math.floor(n / 2), targetArrows: arrowTarget(n) };
+  }
+  const shape = pictureSeq()[n - TUTORIAL - 1], L = layout(n, shape), c = L.c, t = L.t;
+  // Arrow lengths follow from the exact arrow count: cells to fill / arrows wanted.
+  const targetArrows = arrowTarget(n);
+  const avgLen = Math.max(2.2, L.cells / targetArrows);
+  const minLen = Math.max(2, Math.floor(avgLen * 0.6)), maxLen = Math.max(minLen + 1, Math.ceil(avgLen * 1.5));
+  return { w: L.w, h: L.h, targetArrows, minLen, maxLen, straight: lerp(c.straight, t), density: L.density, shape, cand: c.cand,
+    target: Math.max(1, Math.round(lerp(c.depth, t) + L.wave * 1.5)) };
+}
+
+// Splits long arrows (more arrows) or joins touching ones (fewer) until the count is exact;
+// each change is kept only if the board stays solvable.
+function adjustCount(w, h, start, target, maxJoined, rng) {
+  const reindex = list => list.map((a, i) => ({ id: i, cells: a.cells, dir: a.dir }));
+  const oriented = cells => rng.shuffle([cells, cells.slice().reverse()]).map(c => makeArrow(0, c, w)).filter(a => !selfBlocked(w, h, a));
+  const adj = (p, q) => Math.abs(p % w - q % w) + Math.abs(Math.floor(p / w) - Math.floor(q / w)) === 1;
+  let cur = start, guard = 0;
+  while (cur.length !== target && guard++ < 600) {
+    let changed = false;
+    if (cur.length < target) {
+      const cands = cur.filter(a => a.cells.length >= 4).map(a => [a, a.cells.length + rng.int(0, 3)]).sort((x, y) => y[1] - x[1]).slice(0, 8).map(x => x[0]);
+      outer: for (const a of cands) {
+        const cut = Math.min(a.cells.length - 2, Math.max(2, (a.cells.length >> 1) + rng.int(-1, 2)));
+        for (const p1 of oriented(a.cells.slice(0, cut))) for (const p2 of oriented(a.cells.slice(cut))) {
+          const trial = reindex(cur.filter(x => x !== a).concat([p1, p2]));
+          if (solve(w, h, trial).solvable) { cur = trial; changed = true; break outer; }
+        }
+      }
+    } else {
+      const order = rng.shuffle(cur);
+      outer2: for (const a of order) for (const b2 of order) {
+        if (a === b2 || a.cells.length + b2.cells.length > maxJoined) continue;
+        const A = a.cells, B = b2.cells;
+        let joined = null;
+        if (adj(A[A.length - 1], B[0])) joined = A.concat(B);
+        else if (adj(A[A.length - 1], B[B.length - 1])) joined = A.concat(B.slice().reverse());
+        else if (adj(A[0], B[0])) joined = A.slice().reverse().concat(B);
+        else continue;
+        for (const j of oriented(joined)) {
+          const trial = reindex(cur.filter(x => x !== a && x !== b2).concat([j]));
+          if (solve(w, h, trial).solvable) { cur = trial; changed = true; break outer2; }
+        }
+      }
+    }
+    if (!changed) return null;
+  }
+  return cur.length === target ? cur : null;
 }
 
 function build(spec, rng, relax) {
@@ -296,6 +360,10 @@ function build(spec, rng, relax) {
     res = solve(w, h, arrows);
   }
   if (!res.solvable || arrows.length < 2) return null;
+  arrows = adjustCount(w, h, arrows, spec.targetArrows, spec.maxLen + 3, rng);
+  if (!arrows) return null;
+  res = solve(w, h, arrows);
+  if (!res.solvable) return null;
   const coverage = arrows.reduce((s, a) => s + a.cells.length, 0) / active.length;
   if (coverage < density * 0.85) return null;
   return { arrows, depth: res.depth, coverage, mask };
@@ -309,7 +377,7 @@ function generateLevel(n) {
     if (!best && attempts % 25 === 0) relax++;
     const b = build(spec, rng, relax);
     if (!b) continue;
-    const score = Math.abs(b.depth - spec.target) * 8 + (spec.targetArrows ? Math.abs(b.arrows.length - spec.targetArrows) * 0.6 : 0) - b.coverage * 6;
+    const score = Math.abs(b.depth - spec.target) * 8 - b.coverage * 6;
     if (score < bestScore) { bestScore = score; best = b; }
   }
   return { number: n, w: spec.w, h: spec.h, shape: spec.shape, name: SHAPE_NAMES[spec.shape], hole: spec.shape === 'bunny' ? bunnyHole(spec.w, spec.h) : null, mask: best.mask, arrows: best.arrows, depth: best.depth };
@@ -324,4 +392,4 @@ function getLevel(n) {
   return levelCache.get(n);
 }
 
-if (typeof module !== 'undefined') module.exports = { TUTORIAL, generateLevel, solve, checkLane, selfBlocked, tierOf, TIERS, TOTAL_LEVELS, DX, DY };
+if (typeof module !== 'undefined') module.exports = { arrowTarget, TUTORIAL, generateLevel, solve, checkLane, selfBlocked, tierOf, TIERS, TOTAL_LEVELS, DX, DY };
