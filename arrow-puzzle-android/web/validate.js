@@ -44,3 +44,14 @@ for (const n of [1, 10, 50, 150, 300, 400, 550, 700, 800, 950, 1100, 1200, 1350,
   const cells = L.arrows.reduce((s, a) => s + a.cells.length, 0);
   console.log(`L${n}`.padEnd(6), `${L.w}x${L.h}`.padEnd(6), 'arrows', String(L.arrows.length).padEnd(4), 'avgLen', (cells / L.arrows.length).toFixed(1), 'depth', L.depth, 'free@start', r.initiallyFree, L.shape);
 }
+// New rules: every level after the tutorial is a picture, never the same shape twice in a row.
+{
+  const E3 = require(process.argv[2]); let prev = null;
+  for (let n = E3.TUTORIAL + 1; n <= E3.TOTAL_LEVELS; n++) {
+    const L = E3.generateLevel(n);
+    if (L.shape === 'rect' || L.shape === 'scatter') throw new Error(`level ${n} is not a picture`);
+    if (prev === L.shape) throw new Error(`levels ${n - 1} and ${n} share ${L.shape}`);
+    prev = L.shape;
+  }
+  console.log('shape rules OK; level 5 arrows', E3.generateLevel(5).arrows.length, 'level 6 arrows', E3.generateLevel(6).arrows.length);
+}

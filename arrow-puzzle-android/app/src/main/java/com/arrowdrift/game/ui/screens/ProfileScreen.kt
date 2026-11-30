@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arrowdrift.game.core.Tier
 import com.arrowdrift.game.game.GameViewModel
+import com.arrowdrift.game.game.HINTS_PER_LEVEL
 import com.arrowdrift.game.game.Screen
 import com.arrowdrift.game.ui.components.DesignSwitch
 import com.arrowdrift.game.ui.components.TabBar
@@ -67,7 +68,7 @@ fun ProfileScreen(vm: GameViewModel) {
                 StatCard("${vm.stars.sum()}", "Stars earned", Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard("${vm.hints}", "Hints left", Modifier.weight(1f))
+                StatCard("$HINTS_PER_LEVEL", "Hints per level", Modifier.weight(1f))
                 StatCard("${vm.totalMistakes}", "Total crashes", Modifier.weight(1f))
             }
             SectionLabel("SETTINGS")

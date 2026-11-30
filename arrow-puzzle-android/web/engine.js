@@ -166,42 +166,55 @@ function shapeMask(shape, w, h, rng) {
 }
 
 // ----- difficulty curve -----
+// From level 6 the "danger" ramp starts: boards jump to about 9x12 and keep growing.
+const TUTORIAL = 5;
+const MAX_W = 20, MAX_H = 28;
+const PICTURE_SET = ['heart', 'star', 'cat', 'house', 'cloud', 'brain', 'apple', 'bunny', 'diamond', 'circle', 'blob', 'ring', 'hourglass', 'plus', 'arch'];
 const CURVES = {
-  easy:   { w: [5, 9],   h: [6, 12],  minLen: [2, 3], maxLen: [4, 9],   straight: [0.7, 0.55],  density: [0.8, 0.94],   depth: [2, 7],   cand: 4, shapes: ['rect', 'heart', 'star', 'cat', 'house', 'cloud', 'apple', 'diamond', 'circle', 'brain', 'bunny'] },
-  normal: { w: [9, 13],  h: [12, 17], minLen: [3, 4], maxLen: [8, 15],  straight: [0.55, 0.5],  density: [0.88, 0.96], depth: [6, 12],  cand: 5, shapes: PICTURES },
-  hard:   { w: [13, 16], h: [17, 21], minLen: [4, 5], maxLen: [12, 20], straight: [0.5, 0.45],  density: [0.94, 1],    depth: [11, 17], cand: 6, shapes: PICTURES },
-  expert: { w: [16, 18], h: [21, 25], minLen: [5, 6], maxLen: [18, 28], straight: [0.45, 0.4], density: [0.97, 1],    depth: [15, 24], cand: 7, shapes: PICTURES },
+  easy:   { w: [9, 12],  h: [12, 16], minLen: [3, 4], maxLen: [7, 12],  straight: [0.6, 0.5],   density: [0.9, 0.96],  depth: [6, 11],  cand: 5 },
+  normal: { w: [12, 15], h: [16, 20], minLen: [4, 4], maxLen: [11, 16], straight: [0.5, 0.45],  density: [0.94, 0.98], depth: [10, 15], cand: 5 },
+  hard:   { w: [15, 18], h: [20, 24], minLen: [4, 5], maxLen: [14, 20], straight: [0.45, 0.42], density: [0.96, 1],    depth: [13, 19], cand: 6 },
+  expert: { w: [18, 20], h: [24, 28], minLen: [5, 6], maxLen: [18, 28], straight: [0.42, 0.38], density: [0.98, 1],    depth: [17, 26], cand: 7 },
 };
+// Shuffled once per block; a block never starts with the shape the previous one ended on,
+// so neighbouring levels always show different pictures.
+const PICTURE_SEQ = (() => {
+  const out = []; let block = 0;
+  while (out.length < TOTAL_LEVELS - TUTORIAL) {
+    const perm = mulberry32(block * 7919 + 17).shuffle(PICTURE_SET);
+    if (out.length && perm[0] === out[out.length - 1]) [perm[0], perm[1]] = [perm[1], perm[0]];
+    out.push(...perm); block++;
+  }
+  return out;
+})();
 const lerp = (r, t) => r[0] + (r[1] - r[0]) * t;
 
 function seedFor(n) { return (Math.imul(n, 2654435761) ^ 0x5bd1e995) >>> 0; }
 
 function specFor(n) {
-  if (n <= 8) {
+  if (n <= TUTORIAL) {
     return { w: 3 + Math.floor((n - 1) / 2), h: 4 + Math.floor((n - 1) / 2), minLen: 2, maxLen: 3 + Math.floor(n / 3), straight: 0.8,
-      density: 0.55 + n * 0.03, shape: 'rect', cand: 3, target: 1 + Math.floor(n / 3) };
+      density: 0.6 + n * 0.04, shape: 'rect', cand: 3, target: 1 + Math.floor(n / 2) };
   }
   const tier = tierOf(n), c = CURVES[tier.key];
-  const t = (n - tier.first) / (tier.last - tier.first);
+  const first = tier.key === 'easy' ? TUTORIAL + 1 : tier.first;
+  const t = (n - first) / (tier.last - first);
   const wave = n % 10 === 0 ? 1 : n % 10 === 1 ? -1 : 0;
   const mix = mulberry32(seedFor(n) ^ 0x9e3779b9);
-  const w = Math.min(18, Math.max(3, Math.round(lerp(c.w, t) + wave * 0.6 + mix() * 0.8 - 0.4)));
-  const h = Math.min(25, Math.max(4, Math.round(lerp(c.h, t) + wave * 0.8 + mix() - 0.5)));
-  let shape = (n < 12 || mix() < 0.18) ? 'rect' : c.shapes[Math.floor(mix() * c.shapes.length)];
-  // Silhouettes drop cells, so enlarge the box until the playable area matches a full board.
+  const w = Math.min(MAX_W, Math.max(3, Math.round(lerp(c.w, t) + wave * 0.6 + mix() * 0.8 - 0.4)));
+  const h = Math.min(MAX_H, Math.max(4, Math.round(lerp(c.h, t) + wave * 0.8 + mix() - 0.5)));
+  const shape = PICTURE_SEQ[n - TUTORIAL - 1];
+  // Silhouettes drop cells, so enlarge the box (up to the max board) to keep the playable area.
   let W = w, H = h;
-  if (shape !== 'rect') {
-    for (let k = 0; k < 6; k++) {
-      const m = shapeMask(shape, W, H, mulberry32(1));
-      let on = 0; for (const v of m) on += v;
-      if (on >= w * h * 0.92) break;
-      if (W >= 18 && H >= 25) { if (on < w * h * 0.8) { shape = 'rounded'; W = w; H = h; } break; }
-      W = Math.min(18, W + 1); H = Math.min(25, H + 1);
-    }
+  for (let k = 0; k < 6; k++) {
+    const m = shapeMask(shape, W, H, mulberry32(1));
+    let on = 0; for (const v of m) on += v;
+    if (on >= w * h * 0.92 || (W >= MAX_W && H >= MAX_H)) break;
+    W = Math.min(MAX_W, W + 1); H = Math.min(MAX_H, H + 1);
   }
   const minLen = Math.round(lerp(c.minLen, t));
   const maxLen = Math.max(minLen + 1, Math.floor(lerp(c.maxLen, t) + wave * 0.5));
-  return { w: W, h: H, targetArrows: Math.round(3 + 55 * Math.pow((n - 1) / 1499, 0.8)), minLen, maxLen, straight: lerp(c.straight, t),
+  return { w: W, h: H, targetArrows: Math.round(18 + 62 * Math.pow((n - TUTORIAL - 1) / (TOTAL_LEVELS - TUTORIAL - 1), 0.8)), minLen, maxLen, straight: lerp(c.straight, t),
     density: Math.min(1, lerp(c.density, t)), shape, cand: c.cand, target: Math.max(1, Math.round(lerp(c.depth, t) + wave * 1.5)) };
 }
 
@@ -313,4 +326,4 @@ function getLevel(n) {
   return levelCache.get(n);
 }
 
-if (typeof module !== 'undefined') module.exports = { generateLevel, solve, checkLane, selfBlocked, tierOf, TIERS, TOTAL_LEVELS, DX, DY };
+if (typeof module !== 'undefined') module.exports = { TUTORIAL, generateLevel, solve, checkLane, selfBlocked, tierOf, TIERS, TOTAL_LEVELS, DX, DY };

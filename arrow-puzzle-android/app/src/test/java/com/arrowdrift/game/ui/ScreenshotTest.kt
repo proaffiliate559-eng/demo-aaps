@@ -108,6 +108,8 @@ class ScreenshotTest {
         snap("07_level_completed")
         assertEquals(2, vm.unlockedLevel)
         assertEquals(3, vm.stars[0])
+        // Hints are fixed at 3 per level and are not earned by winning.
+        assertEquals(3, vm.hints)
     }
 
     @Test
@@ -126,6 +128,7 @@ class ScreenshotTest {
         }
         rule.runOnIdle { vm.useHint() }
         rule.mainClock.advanceTimeBy(1000)
+        assertEquals(2, vm.hints)
         snap("05_gameplay_hint")
 
         rule.runOnIdle { vm.toggleGrid() }

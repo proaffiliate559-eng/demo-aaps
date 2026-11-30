@@ -79,6 +79,8 @@ enum class Shape(val displayName: String) {
     companion object {
         /** Shapes most likely to read as a picture; repeated entries are weighted higher. */
         val PICTURES = listOf(HEART, STAR, CAT, HOUSE, CLOUD, BRAIN, APPLE, BUNNY, DIAMOND, CIRCLE, HEART, BRAIN, BUNNY, BLOB, RING, HOURGLASS)
+        /** Distinct picture shapes used after the tutorial (no plain squares). */
+        val PICTURE_SET = listOf(HEART, STAR, CAT, HOUSE, CLOUD, BRAIN, APPLE, BUNNY, DIAMOND, CIRCLE, BLOB, RING, HOURGLASS, PLUS, ARCH)
         val EASY_PICTURES = listOf(RECT, HEART, STAR, CAT, HOUSE, CLOUD, APPLE, DIAMOND, CIRCLE, BRAIN, BUNNY)
 
         fun bunnyHole(w: Int, h: Int): Hole {

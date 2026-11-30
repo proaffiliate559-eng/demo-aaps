@@ -112,4 +112,28 @@ class LevelGeneratorTest {
             grid.forEach { println("  " + String(it).map { c -> "$c " }.joinToString("")) }
         }
     }
+
+    @Test
+    fun afterTutorialEveryLevelIsADifferentPicture() {
+        for (n in Difficulty.TUTORIAL_LEVELS + 1..Level.TOTAL_LEVELS) {
+            val l = levels[n - 1]
+            assertTrue("level $n should be a picture, not a plain square", l.shape != Shape.RECT && l.shape != Shape.SCATTER)
+            if (n > Difficulty.TUTORIAL_LEVELS + 1) {
+                assertTrue("levels ${n - 1} and $n share the shape ${l.shape}", l.shape != levels[n - 2].shape)
+            }
+        }
+        println("distinct shapes after tutorial: " + levels.drop(Difficulty.TUTORIAL_LEVELS).map { it.shape }.toSet())
+    }
+
+    @Test
+    fun dangerRampStartsAtLevelSix() {
+        val tutorial = levels.take(Difficulty.TUTORIAL_LEVELS)
+        val six = levels[Difficulty.TUTORIAL_LEVELS]
+        println("level 5: ${tutorial.last().arrows.size} arrows, level 6: ${six.arrows.size} arrows (${six.width}x${six.height}, depth ${six.depth})")
+        assertTrue(six.arrows.size >= 2 * tutorial.maxOf { it.arrows.size })
+        assertTrue(six.depth > tutorial.maxOf { it.depth })
+        // Rolling averages keep climbing after the jump.
+        val avg = { from: Int -> levels.subList(from - 1, from + 49).map { it.arrows.size }.average() }
+        assertTrue(avg(6) < avg(400)); assertTrue(avg(400) < avg(900)); assertTrue(avg(900) < avg(1400))
+    }
 }

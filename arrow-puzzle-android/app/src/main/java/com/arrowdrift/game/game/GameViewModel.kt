@@ -40,6 +40,9 @@ data class Toast(val text: String, val error: Boolean, val id: Long = System.nan
 
 const val MAX_LIVES = 3
 
+/** Every level gives exactly this many hints; they do not carry over or stack up. */
+const val HINTS_PER_LEVEL = 3
+
 class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     val repo = ProgressRepository(app)
@@ -170,6 +173,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             removed = saved?.removed?.filter { it in lvl.arrows.indices }?.toSet() ?: emptySet()
             lives = saved?.lives ?: MAX_LIVES
             mistakes = MAX_LIVES - lives
+            // A fresh attempt always starts with a full set of 3 hints; a resumed board keeps what was left.
+            hints = if (saved != null) repo.hints.coerceIn(0, HINTS_PER_LEVEL) else HINTS_PER_LEVEL
+            repo.hints = hints
             elapsedMs = 0L
             // A fresh board shows the picture preview first; a resumed one goes straight to play.
             if (removed.isEmpty()) {
@@ -268,8 +274,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         hintArrow = null
         toast = null
         repo.recordCompletion(levelNumber, lives)
-        repo.hints = repo.hints + 1
-        hints = repo.hints
         stars = repo.stars()
         unlockedLevel = repo.unlockedLevel
         val next = (levelNumber + 1).coerceAtMost(Level.TOTAL_LEVELS)
@@ -287,7 +291,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (status != Status.PLAYING || hintArrow != null) return
         if (hints <= 0) {
             sound.play(Sfx.MISTAKE, 1.4f)
-            showToast("No hints left. Clear a level to earn one.", error = false)
+            showToast("No hints left on this level (3 per level).", error = false)
             return
         }
         // Any free arrow is safe (removing never blocks anything); pick the one that frees the most.
