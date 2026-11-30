@@ -16,6 +16,9 @@ import com.arrowdrift.game.ui.screens.LevelSelectScreen
 import com.arrowdrift.game.ui.screens.ProfileScreen
 import com.arrowdrift.game.ui.theme.ArrowDriftTheme
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -181,5 +184,31 @@ class ScreenshotTest {
         d.setBounds(0, 0, px, px)
         d.draw(c)
         File(outDir, "00_icon.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun pinchZoomOnBigBoard() {
+        val vm = vm(unlockAll = true)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { ArrowDriftTheme { GameScreen(vm) } }
+        rule.runOnIdle { vm.openLevel(1400) }
+        waitFor(vm, Status.INTRO)
+        rule.runOnIdle { vm.startLevel() }
+        rule.mainClock.advanceTimeBy(1000)
+        snap("09_zoom_before")
+        // Two-finger pinch outwards in the middle of the board.
+        rule.onRoot().performTouchInput {
+            val c = center
+            pinch(
+                start0 = c + androidx.compose.ui.geometry.Offset(-60f, -60f), end0 = c + androidx.compose.ui.geometry.Offset(-260f, -260f),
+                start1 = c + androidx.compose.ui.geometry.Offset(60f, 60f), end1 = c + androidx.compose.ui.geometry.Offset(260f, 260f),
+                durationMillis = 400,
+            )
+        }
+        rule.mainClock.advanceTimeBy(800)
+        snap("10_zoom_after")
+        // A pinch must never count as a tap on an arrow.
+        assertEquals(3, vm.lives)
+        assertEquals(0, vm.removed.size)
     }
 }

@@ -151,6 +151,9 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: 38px; letter
 .shake { animation: shake .32s ease; }
 @keyframes shake { 20% { transform: translateX(10px); } 40% { transform: translateX(-8px); } 60% { transform: translateX(6px); } 80% { transform: translateX(-3px); } }
 .board { flex: 1; min-height: 0; position: relative; margin: 10px -6px 6px; }
+.board .fit { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 6px; background: #fff; color: var(--blue); font-weight: 700; font-size: 13px; padding: 7px 12px; border-radius: 99px; box-shadow: 0 6px 16px -6px rgba(31, 122, 255, .55); z-index: 2; }
+.board .fit svg.i { width: 18px; height: 18px; }
+.board { overflow: hidden; }
 .board canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .dock { display: flex; justify-content: center; gap: 52px; padding: 4px 0 max(16px, env(safe-area-inset-bottom, 0px)); }
 .rb { position: relative; width: 74px; height: 74px; border-radius: 50%; background: #fff; display: grid; place-items: center; color: var(--blue); box-shadow: 0 10px 26px -10px rgba(31, 122, 255, .55), 0 2px 6px rgba(20, 28, 61, .06); }
@@ -841,7 +844,7 @@ function openLevel(n) {
   const run = save.run && save.run.level === n && save.run.lives > 0 ? save.run : null;
   // A fresh attempt always starts with 3 hints; a resumed board keeps what was left.
   save.hints = run ? Math.min(HINTS_PER_LEVEL, save.hints) : HINTS_PER_LEVEL;
-  G = { level, n, removed: new Set(run ? run.removed : []), lives: run ? run.lives : MAX_LIVES, status: run && run.removed.length ? 'playing' : 'intro', hint: null,
+  G = { zoom: 1, panX: 0, panY: 0, level, n, removed: new Set(run ? run.removed : []), lives: run ? run.lives : MAX_LIVES, status: run && run.removed.length ? 'playing' : 'intro', hint: null,
     mistakes: run ? MAX_LIVES - run.lives : 0, started: performance.now(), combo: 0, lastRemove: 0, bumping: new Set(),
     exits: new Map(), bumps: new Map(), flashes: new Map(), ripples: [], intro: performance.now() };
   levelsTier = null;
@@ -859,7 +862,7 @@ function renderGame() {
       <div class="hearts" id="hearts"></div>
       <div class="pill">${tier.label}</div>
     </div>
-    <div class="board" id="board"><canvas id="cv" aria-label="Puzzle board"></canvas></div>
+    <div class="board" id="board"><canvas id="cv" aria-label="Puzzle board. Pinch with two fingers or use the mouse wheel to zoom."></canvas><button class="fit press" id="fit" hidden aria-label="Fit the whole board on screen"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Fit</span></button></div>
     <p class="tip" id="tip"></p>
     <div class="dock">
       <button class="rb press" id="hint" aria-label="Hint">${I.bulb}<span class="badge" id="hc"></span></button>
@@ -1049,25 +1052,108 @@ function startBoard() {
   const fit = () => { const r = cv.getBoundingClientRect(), d = Math.min(3, window.devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); };
   fit();
   ro = new ResizeObserver(fit); ro.observe(cv);
-  cv.addEventListener('pointerdown', onPointer);
+  cv.addEventListener('pointerdown', onDown);
+  cv.addEventListener('pointermove', onMove);
+  cv.addEventListener('pointerup', onUp);
+  cv.addEventListener('pointercancel', onUp);
+  cv.addEventListener('wheel', onWheel, { passive: false });
+  $('#fit').onclick = fitBoard;
+  updateFit();
   const loop = () => { draw(); raf = requestAnimationFrame(loop); };
   raf = requestAnimationFrame(loop);
 }
 function stopBoard() { cancelAnimationFrame(raf); raf = 0; if (ro) ro.disconnect(); ro = null; }
 
-function geom() {
+function baseGeom() {
   const L = G.level, W = cv.width, H = cv.height, d = window.devicePixelRatio || 1;
   // Leave room around the board for arrows that start their exit right at the edge.
   const pad = 10 * d;
   const cell = Math.min((W - pad * 2) / L.w, (H - pad * 2) / L.h, 64 * d);
   return { cell, ox: (W - cell * L.w) / 2, oy: (H - cell * L.h) / 2 };
 }
+// Fitted geometry with the player's pinch-zoom and pan applied (zoom is around the view centre).
+function geom() {
+  const b = baseGeom(), z = G.zoom || 1, cx = cv.width / 2, cy = cv.height / 2;
+  if (z === 1 && !G.panX && !G.panY) return b;
+  return { cell: b.cell * z, ox: cx + (b.ox - cx) * z + G.panX, oy: cy + (b.oy - cy) * z + G.panY };
+}
+
+// ---------- pinch zoom / pan ----------
+const ptrs = new Map();
+let gest = null;
+const dpr = () => window.devicePixelRatio || 1;
+function toCanvas(e) { const r = cv.getBoundingClientRect(), d = cv.width / r.width; return { x: (e.clientX - r.left) * d, y: (e.clientY - r.top) * d }; }
+function maxZoom() { return Math.max(3, Math.min(6, 44 * dpr() / baseGeom().cell)); }
+// Zoom by factor f around point (qx, qy), then shift by (dx, dy); keeps the board from leaving the view.
+function applyZoom(f, qx, qy, dx = 0, dy = 0) {
+  const z0 = G.zoom, z = Math.min(maxZoom(), Math.max(1, z0 * f)), k = z / z0, cx = cv.width / 2, cy = cv.height / 2;
+  let px = (G.panX + cx - qx) * k + qx - cx + dx, py = (G.panY + cy - qy) * k + qy - cy + dy;
+  const b = baseGeom(), L = G.level;
+  const mx = Math.max(0, (b.cell * L.w * z - cv.width) / 2 + 24 * dpr()), my = Math.max(0, (b.cell * L.h * z - cv.height) / 2 + 24 * dpr());
+  if (z <= 1.001) { px = 0; py = 0; }
+  G.zoom = z; G.panX = Math.max(-mx, Math.min(mx, px)); G.panY = Math.max(-my, Math.min(my, py));
+  updateFit();
+}
+function updateFit() {
+  const f = $('#fit'); if (!f) return;
+  f.hidden = !(G.zoom > 1.01);
+  f.querySelector('span').textContent = `Fit ${G.zoom.toFixed(1)}×`;
+}
+function fitBoard() {
+  const z0 = G.zoom, x0 = G.panX, y0 = G.panY, t0 = performance.now();
+  sfx.click();
+  const step = now => {
+    const p = Math.min(1, (now - t0) / 260), e = 1 - Math.pow(1 - p, 3);
+    G.zoom = z0 + (1 - z0) * e; G.panX = x0 * (1 - e); G.panY = y0 * (1 - e);
+    updateFit();
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function onDown(e) {
+  if (!G) return;
+  cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
+  const p = toCanvas(e); ptrs.set(e.pointerId, p);
+  if (ptrs.size === 1) gest = { sx: p.x, sy: p.y, lx: p.x, ly: p.y, moved: false, multi: false };
+  else if (gest) gest.multi = true;
+}
+function onMove(e) {
+  if (!G || !ptrs.has(e.pointerId) || !gest) return;
+  const prev = [...ptrs.values()];
+  const pm = prev.length >= 2 ? { x: (prev[0].x + prev[1].x) / 2, y: (prev[0].y + prev[1].y) / 2, d: Math.hypot(prev[0].x - prev[1].x, prev[0].y - prev[1].y) } : null;
+  const p = toCanvas(e); ptrs.set(e.pointerId, p);
+  const cur = [...ptrs.values()];
+  if (cur.length >= 2 && pm) {
+    // Two fingers: pinch around the fingers' midpoint and follow it.
+    const m = { x: (cur[0].x + cur[1].x) / 2, y: (cur[0].y + cur[1].y) / 2, d: Math.hypot(cur[0].x - cur[1].x, cur[0].y - cur[1].y) };
+    applyZoom(pm.d > 0 ? m.d / pm.d : 1, m.x, m.y, m.x - pm.x, m.y - pm.y);
+    gest.moved = true;
+  } else if (cur.length === 1) {
+    if (Math.hypot(p.x - gest.sx, p.y - gest.sy) > 8 * dpr()) gest.moved = true;
+    if (gest.moved && G.zoom > 1) applyZoom(1, cv.width / 2, cv.height / 2, p.x - gest.lx, p.y - gest.ly);
+    gest.lx = p.x; gest.ly = p.y;
+  }
+}
+function onUp(e) {
+  if (!G || !ptrs.has(e.pointerId)) return;
+  const p = toCanvas(e); ptrs.delete(e.pointerId);
+  if (ptrs.size === 0) {
+    // Only a still, single-finger touch counts as a tap on an arrow.
+    if (gest && !gest.moved && !gest.multi && e.type === 'pointerup') onPointer(p);
+    gest = null;
+  }
+}
+function onWheel(e) {
+  if (!G) return;
+  e.preventDefault();
+  const p = toCanvas(e);
+  applyZoom(Math.exp(-e.deltaY * 0.0015), p.x, p.y);
+}
 const center = (g, idx, w) => [g.ox + (idx % w + .5) * g.cell, g.oy + (Math.floor(idx / w) + .5) * g.cell];
 
-function onPointer(e) {
+function onPointer(pt) {
   if (!G || G.status !== 'playing') return;
-  const r = cv.getBoundingClientRect(), d = cv.width / r.width;
-  const px = (e.clientX - r.left) * d, py = (e.clientY - r.top) * d;
+  const px = pt.x, py = pt.y;
   G.ripples.push({ x: px, y: py, t0: performance.now() });
   const g = geom(), L = G.level;
   let best = null, bd = Math.max(g.cell * .75, 14 * (window.devicePixelRatio || 1));

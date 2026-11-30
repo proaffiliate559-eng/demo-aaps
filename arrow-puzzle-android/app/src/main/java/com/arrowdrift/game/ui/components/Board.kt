@@ -12,6 +12,30 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ZoomOutMap
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +77,14 @@ class BoardGeometry(val cell: Float, val ox: Float, val oy: Float) {
     fun center(x: Int, y: Int) = Offset(ox + (x + 0.5f) * cell, oy + (y + 0.5f) * cell)
 }
 
+/** Applies the player's pinch-zoom and pan to a fitted geometry. Zoom is around the view centre. */
+fun BoardGeometry.zoomed(size: Size, zoom: Float, pan: Offset): BoardGeometry {
+    if (zoom == 1f && pan == Offset.Zero) return this
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    return BoardGeometry(cell * zoom, cx + (ox - cx) * zoom + pan.x, cy + (oy - cy) * zoom + pan.y)
+}
+
 fun boardGeometry(size: Size, level: Level, pad: Float = 0f, maxCell: Float = Float.MAX_VALUE): BoardGeometry {
     val cell = min(min((size.width - pad * 2) / level.width, (size.height - pad * 2) / level.height), maxCell)
     return BoardGeometry(cell, (size.width - cell * level.width) / 2f, (size.height - cell * level.height) / 2f)
@@ -83,6 +115,11 @@ fun Board(
     val currentRemoved by rememberUpdatedState(removed)
     val currentOnTap by rememberUpdatedState(onTap)
     val currentEnabled by rememberUpdatedState(enabled)
+
+    // Pinch-zoom state: reset for every new level.
+    var zoom by remember(level) { mutableFloatStateOf(1f) }
+    var pan by remember(level) { mutableStateOf(Offset.Zero) }
+    val resetAnim = remember(level) { Animatable(0f) }
 
     val pulse by rememberInfiniteTransition(label = "hint").animateFloat(
         0f, 1f, infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse",
@@ -124,27 +161,49 @@ fun Board(
         }
     }
 
+    Box(modifier) {
     Canvas(
-        modifier = modifier.pointerInput(level) {
-            detectTapGestures(
-                onPress = { pos ->
-                    if (!currentEnabled) return@detectTapGestures
-                    val r = Ripple(pos, Animatable(0f))
-                    ripples += r
-                    scope.launch {
-                        r.t.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
-                        ripples.remove(r)
-                    }
-                },
-                onTap = { pos ->
-                    if (!currentEnabled) return@detectTapGestures
-                    val g = boardGeometry(Size(size.width.toFloat(), size.height.toFloat()), level, pad = 10.dp2px(), maxCell = 64.dp2px())
-                    hitTest(level, currentRemoved, g, pos, minRadius = 14.dp2px())?.let { currentOnTap(it) }
-                },
-            )
-        },
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .pointerInput(level) {
+                // Two fingers: pinch to zoom around the fingers. One finger (when zoomed): drag to pan.
+                detectTransformGestures { centroid, panChange, zoomChange, _ ->
+                    val sz = Size(size.width.toFloat(), size.height.toFloat())
+                    val base = boardGeometry(sz, level, pad = 10.dp2px(), maxCell = 64.dp2px())
+                    val maxZoom = max(3f, min(6f, 44.dp2px() / base.cell))
+                    val newZoom = (zoom * zoomChange).coerceIn(1f, maxZoom)
+                    val f = newZoom / zoom
+                    val c = Offset(sz.width / 2f, sz.height / 2f)
+                    var p = Offset((pan.x + c.x - centroid.x) * f + centroid.x - c.x, (pan.y + c.y - centroid.y) * f + centroid.y - c.y) + panChange
+                    // Keep the board on screen: you can only pan as far as the zoomed board overflows.
+                    val bw = base.cell * level.width * newZoom
+                    val bh = base.cell * level.height * newZoom
+                    val mx = max(0f, (bw - sz.width) / 2f + 24.dp2px())
+                    val my = max(0f, (bh - sz.height) / 2f + 24.dp2px())
+                    p = if (newZoom <= 1.001f) Offset.Zero else Offset(p.x.coerceIn(-mx, mx), p.y.coerceIn(-my, my))
+                    zoom = newZoom
+                    pan = p
+                }
+            }
+            .pointerInput(level) {
+                detectTapGestures(
+                    onTap = { pos ->
+                        if (!currentEnabled) return@detectTapGestures
+                        val r = Ripple(pos, Animatable(0f))
+                        ripples += r
+                        scope.launch {
+                            r.t.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+                            ripples.remove(r)
+                        }
+                        val sz = Size(size.width.toFloat(), size.height.toFloat())
+                        val g = boardGeometry(sz, level, pad = 10.dp2px(), maxCell = 64.dp2px()).zoomed(sz, zoom, pan)
+                        hitTest(level, currentRemoved, g, pos, minRadius = 14.dp2px())?.let { currentOnTap(it) }
+                    },
+                )
+            },
     ) {
-        val g = boardGeometry(size, level, pad = 10 * density, maxCell = 64 * density)
+        val g = boardGeometry(size, level, pad = 10 * density, maxCell = 64 * density).zoomed(size, zoom, pan)
         val cell = g.cell
         val introA = intro.value
 
@@ -190,6 +249,37 @@ fun Board(
             drawCircle(Palette.Blue.copy(alpha = (1f - t) * 0.3f), base * (0.15f + 0.35f * e), r.pos, style = Stroke(1.5f))
             drawCircle(Palette.Blue.copy(alpha = (1f - t) * 0.12f), base * (0.2f + 0.3f * e), r.pos)
         }
+    }
+    // "Fit" button: shown while zoomed in, snaps the whole board back into view.
+    androidx.compose.animation.AnimatedVisibility(
+        visible = zoom > 1.01f,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(),
+        exit = androidx.compose.animation.fadeOut(),
+        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+    ) {
+        Row(
+            Modifier
+                .shadow(6.dp, RoundedCornerShape(50), ambientColor = Palette.Blue, spotColor = Palette.Blue)
+                .background(Color.White, RoundedCornerShape(50))
+                .clickable {
+                    val z0 = zoom
+                    val p0 = pan
+                    scope.launch {
+                        resetAnim.snapTo(0f)
+                        resetAnim.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) {
+                            zoom = z0 + (1f - z0) * value
+                            pan = p0 * (1f - value)
+                        }
+                    }
+                }
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.ZoomOutMap, "Fit board", tint = Palette.Blue, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Fit  ${"%.1f".format(zoom)}×", color = Palette.Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+    }
     }
 }
 
