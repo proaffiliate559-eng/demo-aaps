@@ -27,7 +27,7 @@ object LogoColors {
 }
 
 /**
- * The Arrow Drift logo: an arrow-shaped shackle unlocking a gold padlock.
+ * The Arrow Lock logo: an arrow-shaped shackle unlocking a gold padlock.
  * Every part can be animated for the splash screen; the defaults draw the finished logo.
  *
  * @param tile draw the navy rounded-square app tile behind the lock

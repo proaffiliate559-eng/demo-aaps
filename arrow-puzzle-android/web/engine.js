@@ -1,10 +1,9 @@
 // ===== Arrow Drift engine: deterministic generator + exact solver =====
 const TOTAL_LEVELS = 1500;
 const TIERS = [
-  { key: 'easy', label: 'Easy', first: 1, last: 300 },
-  { key: 'normal', label: 'Normal', first: 301, last: 700 },
-  { key: 'hard', label: 'Hard', first: 701, last: 1100 },
-  { key: 'expert', label: 'Expert', first: 1101, last: 1500 },
+  { key: 'easy', label: 'Easy', first: 1, last: 15 },
+  { key: 'hard', label: 'Hard', first: 16, last: 750 },
+  { key: 'expert', label: 'Expert', first: 751, last: 1500 },
 ];
 function tierOf(n) { return TIERS.find(t => n >= t.first && n <= t.last); }
 
@@ -171,10 +170,9 @@ const TUTORIAL = 5;
 const MAX_W = 20, MAX_H = 28;
 const PICTURE_SET = ['heart', 'star', 'cat', 'house', 'cloud', 'brain', 'apple', 'bunny', 'diamond', 'circle', 'blob', 'ring', 'hourglass', 'plus', 'arch'];
 const CURVES = {
-  easy:   { w: [9, 12],  h: [12, 16], minLen: [3, 4], maxLen: [7, 12],  straight: [0.6, 0.5],   density: [0.9, 0.96],  depth: [6, 11],  cand: 5 },
-  normal: { w: [12, 15], h: [16, 20], minLen: [4, 4], maxLen: [11, 16], straight: [0.5, 0.45],  density: [0.94, 0.98], depth: [10, 15], cand: 5 },
-  hard:   { w: [15, 18], h: [20, 24], minLen: [4, 5], maxLen: [14, 20], straight: [0.45, 0.42], density: [0.96, 1],    depth: [13, 19], cand: 6 },
-  expert: { w: [18, 20], h: [24, 28], minLen: [5, 6], maxLen: [18, 28], straight: [0.42, 0.38], density: [0.98, 1],    depth: [17, 26], cand: 7 },
+  easy:   { w: [9, 11],  h: [12, 14], minLen: [3, 4], maxLen: [7, 10],  straight: [0.6, 0.55],  density: [0.9, 0.94], depth: [6, 9],   cand: 5 },
+  hard:   { w: [12, 17], h: [16, 23], minLen: [4, 5], maxLen: [11, 19], straight: [0.5, 0.42],  density: [0.94, 1],   depth: [10, 18], cand: 6 },
+  expert: { w: [17, 20], h: [24, 28], minLen: [5, 6], maxLen: [18, 28], straight: [0.42, 0.38], density: [0.98, 1],   depth: [17, 26], cand: 7 },
 };
 // Shuffled once per block; a block never starts with the shape the previous one ended on,
 // so neighbouring levels always show different pictures.

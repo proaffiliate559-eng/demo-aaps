@@ -1,6 +1,6 @@
-# Arrow Drift: Android Arrow Puzzle
+# Arrow Lock: Android Arrow Puzzle
 
-Arrow Drift is a tap-away arrow puzzle for Android, written in Kotlin with Jetpack Compose. The board is covered in snake-shaped arrows. Tap an arrow and it glides forward along its own body and off the board, as long as nothing sits in its lane. If another arrow is in the way, your arrow crashes into it and you lose one of your three lives. Clear every arrow to finish the level.
+Arrow Lock is a tap-away arrow puzzle for Android, written in Kotlin with Jetpack Compose. The board is covered in snake-shaped arrows. Tap an arrow and it glides forward along its own body and off the board, as long as nothing sits in its lane. If another arrow is in the way, your arrow crashes into it and you lose one of your three lives. Clear every arrow to finish the level.
 
 All 1500 levels are built procedurally from a fixed seed per level and checked by an exact solver. A unit test regenerates and checks every one of them.
 
@@ -9,7 +9,7 @@ All 1500 levels are built procedurally from a fixed seed per level and checked b
 | Requirement | Implementation |
 |---|---|
 | 1500 levels with rising difficulty | `core/Difficulty.kt` maps each level to board size, arrow length, twistiness, coverage, silhouette and a target dependency depth |
-| Easy / Normal / Hard / Expert | Levels 1–300 / 301–700 / 701–1100 / 1101–1500 (`Tier`) |
+| Easy / Hard / Expert | Levels 1–15 (1–5 tutorial) / 16–750 / 751–1500 (`Tier`); difficulty jumps at level 6 |
 | Every level solvable and tested | `core/Solver.kt` (exact) + repair loop in `core/LevelGenerator.kt` + `LevelGeneratorTest` checks all 1500 |
 | Unique layouts | 12 silhouettes (heart, diamond, ring, hourglass, arch, mirrored blobs…), per-level seeds; the test checks there are no duplicates |
 | Three lives | Hearts pop and drain, the screen shakes, the arrow bumps and turns red, the blocker flashes |
@@ -21,7 +21,7 @@ All 1500 levels are built procedurally from a fixed seed per level and checked b
 | Auto-save | Unlocked level, stars, hints and settings are saved, plus the board in progress (removed arrows and lives), so closing the app mid-level resumes exactly where you left off |
 | Responsive UI | The board scales to any screen, layouts handle edge-to-edge system bars, and level generation runs off the main thread with the next level pre-generated |
 
-The UI follows the Figma design file "Arrow Drift – UI/UX Design" (research board, style guide, components and 8 screens).
+The UI follows the Figma design file "Arrow Lock – UI/UX Design" (research board, style guide, components and 8 screens).
 
 ## Rules (exact)
 

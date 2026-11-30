@@ -47,11 +47,11 @@ object Difficulty {
     )
 
     // From level 6 the "danger" ramp starts: boards jump to 9x12 and keep growing.
+    // Easy = tutorial (1-5) plus a short warm-up (6-15); from 16 the board is Hard, and Expert from 751.
     private val curves = mapOf(
-        Tier.EASY to Curve(Range(9f, 12f), Range(12f, 16f), Range(3f, 4f), Range(7f, 12f), Range(0.6f, 0.5f), Range(0.9f, 0.96f), Range(6f, 11f), 5, Shape.PICTURE_SET),
-        Tier.NORMAL to Curve(Range(12f, 15f), Range(16f, 20f), Range(4f, 4f), Range(11f, 16f), Range(0.5f, 0.45f), Range(0.94f, 0.98f), Range(10f, 15f), 5, Shape.PICTURE_SET),
-        Tier.HARD to Curve(Range(15f, 18f), Range(20f, 24f), Range(4f, 5f), Range(14f, 20f), Range(0.45f, 0.42f), Range(0.96f, 1f), Range(13f, 19f), 6, Shape.PICTURE_SET),
-        Tier.EXPERT to Curve(Range(18f, 20f), Range(24f, 28f), Range(5f, 6f), Range(18f, 28f), Range(0.42f, 0.38f), Range(0.98f, 1f), Range(17f, 26f), 7, Shape.PICTURE_SET),
+        Tier.EASY to Curve(Range(9f, 11f), Range(12f, 14f), Range(3f, 4f), Range(7f, 10f), Range(0.6f, 0.55f), Range(0.9f, 0.94f), Range(6f, 9f), 5, Shape.PICTURE_SET),
+        Tier.HARD to Curve(Range(12f, 17f), Range(16f, 23f), Range(4f, 5f), Range(11f, 19f), Range(0.5f, 0.42f), Range(0.94f, 1f), Range(10f, 18f), 6, Shape.PICTURE_SET),
+        Tier.EXPERT to Curve(Range(17f, 20f), Range(23f, 28f), Range(5f, 6f), Range(18f, 28f), Range(0.42f, 0.38f), Range(0.98f, 1f), Range(17f, 26f), 7, Shape.PICTURE_SET),
     )
 
     const val TUTORIAL_LEVELS = 5

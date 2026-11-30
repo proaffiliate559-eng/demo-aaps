@@ -1,4 +1,4 @@
-<title>Arrow Drift</title>
+<title>Arrow Lock</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=DM+Sans:wght@400;500;700&display=swap">
@@ -220,17 +220,16 @@ h1 { font-family: var(--font-display); font-weight: 800; font-size: 38px; letter
 </style>
 
 <div id="app"></div>
-<div id="splash" aria-label="Arrow Drift"><div class="glow"></div><svg id="splash-logo" viewBox="163 163 765 765"></svg><h1>Arrow Drift</h1><p>Unlock every arrow</p></div>
+<div id="splash" aria-label="Arrow Lock"><div class="glow"></div><svg id="splash-logo" viewBox="163 163 765 765"></svg><h1>Arrow Lock</h1><p>Unlock every arrow</p></div>
 <canvas id="confetti" hidden></canvas>
 
 <script>
 // ===== Arrow Drift engine: deterministic generator + exact solver =====
 const TOTAL_LEVELS = 1500;
 const TIERS = [
-  { key: 'easy', label: 'Easy', first: 1, last: 300 },
-  { key: 'normal', label: 'Normal', first: 301, last: 700 },
-  { key: 'hard', label: 'Hard', first: 701, last: 1100 },
-  { key: 'expert', label: 'Expert', first: 1101, last: 1500 },
+  { key: 'easy', label: 'Easy', first: 1, last: 15 },
+  { key: 'hard', label: 'Hard', first: 16, last: 750 },
+  { key: 'expert', label: 'Expert', first: 751, last: 1500 },
 ];
 function tierOf(n) { return TIERS.find(t => n >= t.first && n <= t.last); }
 
@@ -397,10 +396,9 @@ const TUTORIAL = 5;
 const MAX_W = 20, MAX_H = 28;
 const PICTURE_SET = ['heart', 'star', 'cat', 'house', 'cloud', 'brain', 'apple', 'bunny', 'diamond', 'circle', 'blob', 'ring', 'hourglass', 'plus', 'arch'];
 const CURVES = {
-  easy:   { w: [9, 12],  h: [12, 16], minLen: [3, 4], maxLen: [7, 12],  straight: [0.6, 0.5],   density: [0.9, 0.96],  depth: [6, 11],  cand: 5 },
-  normal: { w: [12, 15], h: [16, 20], minLen: [4, 4], maxLen: [11, 16], straight: [0.5, 0.45],  density: [0.94, 0.98], depth: [10, 15], cand: 5 },
-  hard:   { w: [15, 18], h: [20, 24], minLen: [4, 5], maxLen: [14, 20], straight: [0.45, 0.42], density: [0.96, 1],    depth: [13, 19], cand: 6 },
-  expert: { w: [18, 20], h: [24, 28], minLen: [5, 6], maxLen: [18, 28], straight: [0.42, 0.38], density: [0.98, 1],    depth: [17, 26], cand: 7 },
+  easy:   { w: [9, 11],  h: [12, 14], minLen: [3, 4], maxLen: [7, 10],  straight: [0.6, 0.55],  density: [0.9, 0.94], depth: [6, 9],   cand: 5 },
+  hard:   { w: [12, 17], h: [16, 23], minLen: [4, 5], maxLen: [11, 19], straight: [0.5, 0.42],  density: [0.94, 1],   depth: [10, 18], cand: 6 },
+  expert: { w: [17, 20], h: [24, 28], minLen: [5, 6], maxLen: [18, 28], straight: [0.42, 0.38], density: [0.98, 1],   depth: [17, 26], cand: 7 },
 };
 // Shuffled once per block; a block never starts with the shape the previous one ended on,
 // so neighbouring levels always show different pictures.
@@ -667,7 +665,7 @@ const heartSvg = on => `<svg viewBox="0 0 24 24"><defs><linearGradient id="hg" x
 // Emblem: a little line-art board with one blue arrow escaping.
 // Brand logo (from the supplied App icon PDF): arrow-shaped shackle unlocking a gold padlock.
 const LOCK_PARTS = `<g class="shackle"><path class="shackle-line" d="M456 516V430A89.5 89.5 0 0 1 635 430V470" fill="none" stroke="#F3F1EA" stroke-width="54"/><path class="shackle-head" d="M593 462H677L635 522Z" fill="#F3F1EA"/></g><g class="lockbody"><rect x="366" y="516" width="359" height="269" rx="53" fill="#FFB703"/><path class="inner-arrow" d="M545.5 575L605 647H569V712H522V647H485Z" fill="#13213C"/></g>`;
-const EMBLEM = `<svg class="emblem" viewBox="163 163 765 765" role="img" aria-label="Arrow Drift logo"><rect x="163" y="163" width="765" height="765" rx="166" fill="#13213C"/>${LOCK_PARTS}</svg>`;
+const EMBLEM = `<svg class="emblem" viewBox="163 163 765 765" role="img" aria-label="Arrow Lock logo"><rect x="163" y="163" width="765" height="765" rx="166" fill="#13213C"/>${LOCK_PARTS}</svg>`;
 
 // ---------- navigation ----------
 let screen = 'home';
@@ -686,7 +684,7 @@ function renderHome() {
   let tierDone = 0; for (let n = tier.first; n <= tier.last; n++) if (starsOf(n) > 0) tierDone++;
   const done = cleared();
   $app.innerHTML = `<div class="screen"><div class="wrap">
-    <div class="hero">${EMBLEM}<h1>Arrow Drift</h1><p class="tag">Tap an arrow to slide it out along its own path.<br>Clear the board before your hearts run out.</p></div>
+    <div class="hero">${EMBLEM}<h1>Arrow Lock</h1><p class="tag">Tap an arrow to slide it out along its own path.<br>Clear the board before your hearts run out.</p></div>
     <div class="home-actions">
       <div class="next-card"><canvas id="nextcv"></canvas><div class="t"><small>Up next</small><b>Level ${save.current} · ${getLevel(save.current).name}</b><span>${tier.label} · ${getLevel(save.current).arrows.length} arrows · ${tierDone}/${tier.last - tier.first + 1} in tier</span></div></div>
       <div class="bar"><i style="width:${(tierDone / (tier.last - tier.first + 1) * 100).toFixed(1)}%"></i></div>

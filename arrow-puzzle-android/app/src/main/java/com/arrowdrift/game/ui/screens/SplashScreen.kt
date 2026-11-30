@@ -111,7 +111,7 @@ fun SplashScreen(onUnlock: () -> Unit, onFinished: () -> Unit) {
                     translationY = (1f - title.value) * 24.dp.toPx()
                 },
             ) {
-                Text("Arrow Drift", color = LogoColors.Cream, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
+                Text("Arrow Lock", color = LogoColors.Cream, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
                 Spacer(Modifier.height(6.dp))
                 Text("Unlock every arrow", color = LogoColors.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Spacer(Modifier.height(28.dp))

@@ -53,7 +53,7 @@ fun HomeScreen(vm: GameViewModel) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 LogoMark(size = 140.dp)
                 Spacer(Modifier.height(14.dp))
-                Text("Arrow Drift", fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Title, letterSpacing = (-1).sp)
+                Text("Arrow Lock", fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, color = Palette.Title, letterSpacing = (-1).sp)
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Tap an arrow to slide it out along its own path. Clear the board before your hearts run out.",

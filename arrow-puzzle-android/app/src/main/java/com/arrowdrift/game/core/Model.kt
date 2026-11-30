@@ -30,10 +30,9 @@ class Arrow(val id: Int, val cells: List<Cell>) {
 }
 
 enum class Tier(val label: String, val firstLevel: Int, val lastLevel: Int) {
-    EASY("Easy", 1, 300),
-    NORMAL("Normal", 301, 700),
-    HARD("Hard", 701, 1100),
-    EXPERT("Expert", 1101, 1500);
+    EASY("Easy", 1, 15),
+    HARD("Hard", 16, 750),
+    EXPERT("Expert", 751, 1500);
 
     val count: Int get() = lastLevel - firstLevel + 1
 
