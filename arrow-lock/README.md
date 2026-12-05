@@ -1,0 +1,180 @@
+# Arrow Lock
+
+A calm puzzle game. Each level is a picture filled with snake-shaped arrows. Tap an arrow and
+it slides out along the direction it points, but only if nothing blocks its path to the edge.
+Clear every arrow to finish the picture. Crash into another arrow and you lose a heart.
+
+This folder holds:
+
+- **The Android app** (`app/`): Kotlin, Jetpack Compose, MVVM. Application ID `com.arrowlock.game`.
+- **A browser version** (`web/arrow-drift.html`): one self-contained HTML file with the same engine, so
+  every level is identical to the app's.
+- **A level validator** (`web/validate-levels.mjs`): a Node script that generates and checks all 1500 levels.
+
+## Features
+
+- 1500 levels made by code, fully deterministic: the same level number always gives the same board, on every device.
+- Three tiers: **Easy** (levels 1–15), **Hard** (16–750) and **Expert** (751–1500). Arrow counts are
+  3, 4, 5, 6, 8 for levels 1–5, then grow smoothly to about 110.
+- 15 picture shapes (heart, star, cat, house, gem, and more). A new shape every level, never the same twice in a row.
+- Every level is checked to be solvable when it is generated.
+- 3 hearts per level, 3 hints per level (a hint shows the arrow that frees the most others).
+- Pinch to zoom, drag to pan, "Fit" to reset the view. Optional grid.
+- Daily Challenges: a calendar with one Expert level per day, kept separate from main progress.
+- Stars (3 for no crashes, 2 for one, 1 for two), confetti and a sunburst win screen.
+- Sound effects and background music are synthesised in code: there are no audio files.
+- Vibration on taps and crashes. `VIBRATE` is the only permission.
+- Progress is stored on the device only (SharedPreferences in the app, localStorage in the browser).
+  No network, no ads, no analytics, no accounts.
+- Respects the system "remove animations" setting.
+
+## Project structure
+
+```
+arrow-lock/
+├── app/
+│   ├── build.gradle.kts
+│   ├── proguard-rules.pro
+│   └── src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml
+│       │   ├── java/com/arrowlock/game/
+│       │   │   ├── MainActivity.kt          splash API, view model factory, back handling, music lifecycle
+│       │   │   ├── core/                    pure Kotlin engine (no Android imports)
+│       │   │   │   ├── Model.kt             Level, Dir, Tier, Mulberry32 PRNG
+│       │   │   │   ├── Difficulty.kt        seeds, tiers, arrow counts, board size, daily level
+│       │   │   │   ├── Shapes.kt            the 15 picture shapes
+│       │   │   │   ├── LevelGenerator.kt    level generation, fingerprints, validation
+│       │   │   │   └── Solver.kt            wave solver, free arrows, hints
+│       │   │   ├── data/                    ProgressRepository + SharedPreferences store
+│       │   │   ├── audio/                   Synth (sound effects), SoundManager, MusicGenerator, MusicPlayer
+│       │   │   ├── game/                    GameViewModel, game state, haptics
+│       │   │   └── ui/
+│       │   │       ├── theme/               colours, fonts, theme
+│       │   │       ├── components/          board, controls, icons, logo, confetti
+│       │   │       ├── screens/             Splash, Home, Daily, Profile, Settings, How to play,
+│       │   │       │                        Privacy, Game, Win
+│       │   │       └── AppRoot.kt           screen switching, tab bar, toasts
+│       │   └── res/                         adaptive icon (with monochrome layer), splash theme, fonts
+│       └── test/                            JUnit + Robolectric tests (see below)
+├── gradle/libs.versions.toml               dependency versions
+├── gradlew, gradlew.bat, gradle/wrapper/    Gradle wrapper (Gradle 9.9.3)
+├── keystore.properties.example
+├── licenses/                                SIL Open Font License for Sora and DM Sans
+└── web/
+    ├── arrow-drift.html                     browser version (open it directly)
+    └── validate-levels.mjs                  checks all 1500 levels
+```
+
+## How levels are generated
+
+Levels are not stored. Each one is built from its number every time it is needed:
+
+1. **Seed.** `seed = (n * 2654435761) XOR 0x5bd1e995` (32-bit), fed to a mulberry32 random generator.
+   The Kotlin and JavaScript versions produce exactly the same numbers.
+2. **Size and count.** Arrow count is 3, 4, 5, 6, 8 for levels 1–5, then `round(20 + 90 * f^0.9)`
+   where `f` runs from 0 to 1 across the remaining levels. The board grows with the count.
+3. **Picture.** A shape is chosen from a shuffled order per block of levels (never the same as the
+   previous level, and only shapes big enough for the arrow count). The shape is "carved" out of
+   the grid to give the playable cells.
+4. **Arrows.** Random paths are grown to fill every cell of the picture, then each path is given
+   a direction. A repair loop flips, splits or removes arrows until the board can be solved, then
+   arrows are joined or split until the count is exact.
+5. **Difficulty.** Up to 16 candidate boards are built and the solver measures each one's *depth*
+   (how many rounds of "remove every free arrow" it takes to clear it). The candidate closest to the
+   tier's target depth wins.
+6. **Check.** Every level is verified: arrows stay inside the picture and never overlap, every
+   arrow is a connected path that does not point back into itself, the count is exact, and the
+   board is solvable.
+
+Each level has a fingerprint (an FNV-1a hash of its layout). `app/src/test/resources/level-fingerprints.txt`
+holds the fingerprints of all 1500 levels made by the browser engine, and a unit test checks that
+the Kotlin engine produces the same 1500.
+
+To check every level with Node (18 or newer):
+
+```bash
+node web/validate-levels.mjs
+```
+
+Options: `--from 1 --to 100` to check a range, `--fingerprints out.txt` to write fingerprints.
+
+## Run in Android Studio
+
+1. Install a current Android Studio with JDK 17 or newer and Android SDK platform 36.
+2. **File → Open** and choose the `arrow-lock` folder. Let Gradle sync (it downloads the wrapper and dependencies).
+3. Pick a device or emulator (Android 8.0 / API 26 or newer) and press **Run**.
+
+From the command line:
+
+```bash
+./gradlew installDebug
+```
+
+## Tests
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+| Test | What it checks |
+| --- | --- |
+| `core/LevelGeneratorTest` | All 1500 levels are valid, solvable and have the exact arrow count; fingerprints match the browser engine; arrow counts, tiers, seeds, daily levels, hints, PRNG reference values. |
+| `data/ProgressRepositoryTest` | Saving and loading progress, stars, boards and daily results; corrupt data is ignored; reset keeps settings. |
+| `audio/SynthTest` | Every sound is audible and does not clip; combos raise the pitch; music fades in. |
+| `game/GameViewModelTest` | Winning, stars, crashes, Out of Hearts, hints, resuming, daily challenges, calendar limits, back navigation, settings, tapping. |
+| `ui/ScreensTest` (Robolectric) | Renders every screen and plays through levels 1 and 2, hints, grid, the game settings sheet, Out of Hearts, and a daily challenge. |
+| `ui/MainActivityTest` (Robolectric) | Launches the real activity through the splash screen to Home and starts a game. |
+
+## Release build for Google Play
+
+### 1. Create an upload key (once)
+
+```bash
+keytool -genkeypair -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
+Keep this file and its passwords safe and backed up. Never commit them (`.gitignore` already
+excludes `*.jks` and `keystore.properties`).
+
+### 2. Point the build at it
+
+```bash
+cp keystore.properties.example keystore.properties
+```
+
+Edit `keystore.properties` with the store file path (relative to the project root), the
+passwords and the alias. Without this file, release builds are signed with the debug key, which
+Google Play does not accept.
+
+### 3. Build the app bundle
+
+```bash
+./gradlew bundleRelease
+```
+
+The bundle is written to `app/build/outputs/bundle/release/app-release.aab`. Release builds are
+minified and resource-shrunk with R8.
+
+### Pre-upload checklist
+
+- [ ] **Application ID** is `com.arrowlock.game` (in `app/build.gradle.kts`). It can never change after the first upload.
+- [ ] **versionCode** goes up by one for every upload; update **versionName** too.
+- [ ] `keystore.properties` exists and the bundle is signed with your upload key (enrol in Play App Signing).
+- [ ] Run `./gradlew testDebugUnitTest` and play a few levels on a real device, with sound, music and vibration.
+- [ ] **Privacy policy URL**: Play requires one. Host the text from the in-app Privacy policy page
+      (Profile → Settings → Privacy policy) on a public web page and enter its URL in Play Console.
+- [ ] **Data safety form**: the app collects no data and shares no data. It has no network access,
+      no ads, no analytics and no accounts. Progress is stored on the device only.
+- [ ] **Content rating** questionnaire (no violence, no user content, no purchases) and **target audience**.
+- [ ] Store listing: icon (512×512), feature graphic (1024×500), at least 2 phone screenshots, short and full description.
+- [ ] Target API level 36 meets the current Play requirement.
+
+## Browser version
+
+Open `web/arrow-drift.html` in any modern browser. It needs no server and no network: fonts, engine
+and sounds are all inside the file. Progress is kept in the browser's localStorage.
+
+## Fonts
+
+Sora and DM Sans are bundled under the SIL Open Font License 1.1 (see `licenses/`).
