@@ -9,17 +9,27 @@ object Difficulty {
 
     fun levelSeed(n: Int): Int = (n * 2654435761L.toInt()) xor 0x5bd1e995
 
+    /** Easy = tutorial (1-5), Hard from level 6, Expert from 301. */
     fun tierOf(n: Int): Tier = when {
-        n <= 15 -> Tier.EASY
-        n <= 750 -> Tier.HARD
+        n <= 5 -> Tier.EASY
+        n <= 300 -> Tier.HARD
         else -> Tier.EXPERT
     }
 
-    /** Exact arrow count, never decreasing: 3,4,5,6,8 then round(20 + 90 * f^0.9). */
-    fun arrowCount(n: Int): Int {
+    /** Every 5th level from 10 on is a Danger level: 30% more arrows and deeper chains. */
+    fun isDanger(n: Int): Boolean = n >= 10 && n % 5 == 0
+
+    /** Arrow count before the Danger bonus, never decreasing: 3,4,5,6,8 then round(30 + 100 * f^0.6). */
+    fun baseCount(n: Int): Int {
         if (n <= 5) return intArrayOf(3, 4, 5, 6, 8)[n - 1]
         val f = (n - 6).toDouble() / (TOTAL_LEVELS - 6)
-        return roundHalfUp(20 + 90 * StrictMath.pow(f, 0.9))
+        return roundHalfUp(30 + 100 * StrictMath.pow(f, 0.6))
+    }
+
+    /** Exact arrow count of level n. */
+    fun arrowCount(n: Int): Int {
+        val b = baseCount(n)
+        return if (isDanger(n)) min(160, roundHalfUp(b * 1.3)) else b
     }
 
     /** Board size. Consumes exactly one PRNG value for picture levels (none for the tutorial). */
@@ -28,27 +38,21 @@ object Difficulty {
             val s = arrayOf(3 to 4, 4 to 4, 4 to 5, 5 to 5, 5 to 6)
             return s[n - 1]
         }
-        val w0: Int; val w1: Int; val h0: Int; val h1: Int; val t: Double
-        when {
-            n <= 15 -> { w0 = 9; w1 = 11; h0 = 12; h1 = 14; t = (n - 6).toDouble() / 9 }
-            n <= 750 -> { w0 = 12; w1 = 17; h0 = 16; h1 = 23; t = (n - 16).toDouble() / 734 }
-            else -> { w0 = 17; w1 = 20; h0 = 24; h1 = 28; t = (n - 751).toDouble() / 749 }
-        }
-        var w = roundHalfUp(w0 + (w1 - w0) * t)
-        var h = roundHalfUp(h0 + (h1 - h0) * t)
+        // About 5.3 board cells per arrow, portrait 0.72 aspect.
+        val area = arrowCount(n) * 5.3
+        var w = roundHalfUp(StrictMath.sqrt(area * 0.72))
+        var h = roundHalfUp(area / w)
         val v = r.int(3) - 1
         w += v; h += v
-        if (n % 10 == 0) { w += 1; h += 1 }
-        w = max(w0 - 1, min(20, w))
-        h = max(h0 - 1, min(28, h))
+        w = max(8, min(24, w))
+        h = max(11, min(34, h))
         return w to h
     }
 
-    fun targetDepth(n: Int): Double = when {
-        n <= 5 -> 2.0
-        n <= 15 -> 6 + 3 * (n - 6).toDouble() / 9
-        n <= 750 -> 10 + 8 * (n - 16).toDouble() / 734
-        else -> 17 + 9 * (n - 751).toDouble() / 749
+    fun targetDepth(n: Int): Double {
+        if (n <= 5) return 2.0
+        val d = if (n <= 300) 8 + 8 * (n - 6).toDouble() / 294 else 16 + 10 * (n - 301).toDouble() / 1199
+        return if (isDanger(n)) d + 4 else d
     }
 
     /** 32-bit FNV-1a over UTF-16 code units (same as the JS charCodeAt loop). */

@@ -26,6 +26,8 @@ class Level(
     val depth: Int,
 ) {
     val arrowCount: Int get() = arrows.size
+    /** Every 5th level from 10 on: more arrows, longer chains. */
+    val danger: Boolean get() = Difficulty.isDanger(number)
     fun dirOf(i: Int): Int = Solver.dirOf(arrows[i], width)
 }
 

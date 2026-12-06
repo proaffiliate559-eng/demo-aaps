@@ -40,13 +40,13 @@ const shapes = {};
 for (let n = from; n <= to; n++) {
   const level = Engine.generateLevel(n);
   const errs = Engine.validate(level);
-  if (level.arrows.length < prevCount) errs.push('arrow count decreased');
+  if (Engine.baseCount(n) < prevCount) errs.push('base arrow count decreased');
   if (n > 6 && level.shape === prevShape) errs.push('same shape as previous level');
   if (errs.length) {
     bad++;
     console.log(`Level ${n} (${level.shape} ${level.W}x${level.H}): ${errs.join('; ')}`);
   }
-  prevCount = level.arrows.length;
+  prevCount = Engine.baseCount(n);
   prevShape = level.shape;
   shapes[level.shape] = (shapes[level.shape] || 0) + 1;
   lines.push(`${n} ${Engine.fingerprint(level)}`);

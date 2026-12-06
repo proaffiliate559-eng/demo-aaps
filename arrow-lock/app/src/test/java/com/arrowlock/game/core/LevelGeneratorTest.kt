@@ -17,11 +17,11 @@ class LevelGeneratorTest {
             val level = LevelGenerator.generate(n)
             val errs = LevelGenerator.validate(level).toMutableList()
             if (level.arrows.size != Difficulty.arrowCount(n)) errs.add("wrong count")
-            if (level.arrows.size < prevCount) errs.add("arrow count decreased")
+            if (Difficulty.baseCount(n) < prevCount) errs.add("base arrow count decreased")
             if (n > 6 && level.shapeName == prevShape) errs.add("same shape as previous level")
-            if (level.width > 20 || level.height > 28) errs.add("board too big")
+            if (level.width > 24 || level.height > 34) errs.add("board too big")
             if (errs.isNotEmpty()) problems.add("Level $n: ${errs.joinToString()}")
-            prevCount = level.arrows.size
+            prevCount = Difficulty.baseCount(n)
             prevShape = level.shapeName
         }
         assertTrue(problems.take(20).joinToString("\n"), problems.isEmpty())
@@ -44,17 +44,21 @@ class LevelGeneratorTest {
     @Test
     fun arrowCountsMatchSpec() {
         assertEquals(listOf(3, 4, 5, 6, 8), (1..5).map { Difficulty.arrowCount(it) })
-        assertEquals(20, Difficulty.arrowCount(6))
-        assertEquals(110, Difficulty.arrowCount(1500))
-        for (n in 2..Difficulty.TOTAL_LEVELS) assertTrue(Difficulty.arrowCount(n) >= Difficulty.arrowCount(n - 1))
+        assertEquals(30, Difficulty.arrowCount(6))
+        assertEquals(43, Difficulty.arrowCount(10)) // first Danger level
+        assertEquals(33, Difficulty.arrowCount(11))
+        assertEquals(160, Difficulty.arrowCount(1500))
+        for (n in 2..Difficulty.TOTAL_LEVELS) assertTrue(Difficulty.baseCount(n) >= Difficulty.baseCount(n - 1))
+        for (n in 6..Difficulty.TOTAL_LEVELS) assertTrue(Difficulty.arrowCount(n) >= 30)
+        assertEquals(listOf(10, 15, 20, 25), (6..25).filter { Difficulty.isDanger(it) })
     }
 
     @Test
     fun tiersAndSeeds() {
-        assertEquals(Tier.EASY, Difficulty.tierOf(15))
-        assertEquals(Tier.HARD, Difficulty.tierOf(16))
-        assertEquals(Tier.HARD, Difficulty.tierOf(750))
-        assertEquals(Tier.EXPERT, Difficulty.tierOf(751))
+        assertEquals(Tier.EASY, Difficulty.tierOf(5))
+        assertEquals(Tier.HARD, Difficulty.tierOf(6))
+        assertEquals(Tier.HARD, Difficulty.tierOf(300))
+        assertEquals(Tier.EXPERT, Difficulty.tierOf(301))
         // (1 * 2654435761) XOR 0x5bd1e995 as unsigned 32-bit
         assertEquals(((2654435761L xor 0x5bd1e995L) and 0xFFFFFFFFL), Difficulty.levelSeed(1).toLong() and 0xFFFFFFFFL)
     }

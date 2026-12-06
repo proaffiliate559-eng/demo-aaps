@@ -170,9 +170,9 @@ fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
 
 /** Pale rounded pill used in the status row. */
 @Composable
-fun StatusChip(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun StatusChip(modifier: Modifier = Modifier, color: Color = AL.Pale, content: @Composable () -> Unit) {
     Row(
-        modifier.defaultMinSize(minWidth = 74.dp).background(AL.Pale, CircleShape).padding(horizontal = 13.dp, vertical = 7.dp),
+        modifier.defaultMinSize(minWidth = 74.dp).background(color, CircleShape).padding(horizontal = 13.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) { content() }

@@ -93,7 +93,13 @@ fun GameScreen(vm: GameViewModel, g: GameSession) {
                 }
                 HeartsRow(g.hearts, g.heartShake, reduced)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    StatusChip { Text(g.level.tier.label, fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = AL.Ink) }
+                    val danger = g.level.danger
+                    StatusChip(color = if (danger) AL.Danger else AL.Pale) {
+                        Text(
+                            if (danger) "Danger" else g.level.tier.label,
+                            fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (danger) Color.White else AL.Ink,
+                        )
+                    }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp).clipToBounds()) {
@@ -130,11 +136,14 @@ fun GameScreen(vm: GameViewModel, g: GameSession) {
                     Text(g.title(), fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = AL.Ink)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Chip(g.level.shapeName); Chip(g.level.tier.label); Chip("${g.level.arrowCount} arrows")
+                        Chip(g.level.shapeName)
+                        if (g.level.danger) Chip("Danger · ${g.level.tier.label}", danger = true) else Chip(g.level.tier.label)
+                        Chip("${g.level.arrowCount} arrows")
                     }
                     LevelPicture(g.level, Modifier.padding(top = 14.dp).size(220.dp, 240.dp))
                     Text(
-                        "Clear every arrow to finish the ${g.level.shapeName} picture.",
+                        if (g.level.danger) "Danger level: 30% more arrows and longer chains. Plan every move before you tap."
+                        else "Clear every arrow to finish the ${g.level.shapeName} picture.",
                         Modifier.padding(vertical = 14.dp), textAlign = TextAlign.Center,
                         fontFamily = DmSans, fontSize = 15.sp, lineHeight = 22.sp, color = AL.Muted,
                     )
@@ -227,9 +236,9 @@ private fun Card(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Chip(text: String) {
+private fun Chip(text: String, danger: Boolean = false) {
     Text(
-        text, Modifier.background(AL.Pale, CircleShape).padding(horizontal = 11.dp, vertical = 5.dp),
-        fontFamily = DmSans, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AL.Deep,
+        text, Modifier.background(if (danger) AL.Danger else AL.Pale, CircleShape).padding(horizontal = 11.dp, vertical = 5.dp),
+        fontFamily = DmSans, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (danger) Color.White else AL.Deep,
     )
 }

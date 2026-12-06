@@ -21,6 +21,7 @@ object AL {
     val LogoNavy = Color(0xFF13213C)
     val LogoGold = Color(0xFFFFB703)
     val Cream = Color(0xFFF3F1EA)
+    val Danger = Color(0xFFE5383B)
 
     val PillTop = Color(0xFF3B8CFF)
     val TabPill = Color(0xFFE3EEFF)

@@ -193,6 +193,7 @@ fun HowToPlayScreen(onBack: () -> Unit) {
         Li("•", " (the gear) turns sound, vibration and music on or off and lets you restart.", "Settings")
         H("Levels")
         P("Play one level at a time. Finish a level to unlock the next one. Levels get harder as you go: bigger pictures and more arrows. Every level can be solved.")
+        P("Levels 1 to 5 teach the basics. From level 6 boards have 30 or more arrows, and every 5th level from 10 on is a red Danger level with 30% more arrows and longer chains.")
     }
 }
 
