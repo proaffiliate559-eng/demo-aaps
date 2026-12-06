@@ -31,7 +31,7 @@ object LevelGenerator {
 
     private fun shapeFits(si: Int, n: Int): Boolean {
         val (w, h) = Difficulty.boardSize(n, Mulberry32(Difficulty.levelSeed(n)))
-        return Shapes.count(Shapes.carve(Shapes.ALL[si], w, h)) >= ceil(Difficulty.arrowCount(n) * 2.6)
+        return Shapes.count(Shapes.carve(Shapes.ALL[si], w, h)) >= ceil(Difficulty.arrowCount(n) * 4.5)
     }
 
     /** Shape index for level n (-1 for the tutorial squares). Neighbouring levels never share a shape. */
@@ -85,7 +85,60 @@ object LevelGenerator {
                 bestDepth = d
             }
         }
+        if (best != null && n > 5) {
+            val grown = ArrayList(best)
+            extendTails(grown, w, h, mask, 10)
+            best = grown
+            bestDepth = Solver.solve(grown, w, h).depth
+        }
         return Level(n, w, h, Difficulty.tierOf(n), shape.name, mask, best ?: emptyList(), bestDepth)
+    }
+
+    /**
+     * Grows arrows into empty picture cells, shortest arrows first: backwards from the tail, or
+     * else the head one cell further along its own direction. Every step keeps the board solvable.
+     */
+    private fun extendTails(arrows: MutableList<IntArray>, w: Int, h: Int, mask: BooleanArray, maxLen: Int) {
+        val occ = BooleanArray(w * h)
+        for (a in arrows) for (c in a) occ[c] = true
+        var changed = true
+        var pass = 0
+        while (pass < maxLen && changed) {
+            pass++
+            changed = false
+            val order = arrows.indices.sortedWith { p, q ->
+                if (arrows[p].size != arrows[q].size) arrows[p].size - arrows[q].size else p - q
+            }
+            for (i in order) {
+                val a = arrows[i]
+                if (a.size >= maxLen) continue
+                val t = a[0]
+                val tx = t % w
+                val ty = t / w
+                for (d in 0 until 4) {
+                    val nx = tx + Dir.DX[d]
+                    val ny = ty + Dir.DY[d]
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue
+                    val nc = ny * w + nx
+                    if (!mask[nc] || occ[nc]) continue
+                    val cand = intArrayOf(nc) + a
+                    if (!Solver.validOrient(cand, w, h)) continue
+                    arrows[i] = cand
+                    if (Solver.solve(arrows, w, h).ok) { occ[nc] = true; changed = true; break }
+                    arrows[i] = a
+                }
+                if (arrows[i] !== a) continue
+                val dh = Solver.dirOf(a, w)
+                val hd = a[a.size - 1]
+                val hx = hd % w + Dir.DX[dh]
+                val hy = hd / w + Dir.DY[dh]
+                if (hx < 0 || hy < 0 || hx >= w || hy >= h) continue
+                val hc = hy * w + hx
+                if (!mask[hc] || occ[hc]) continue
+                arrows[i] = a + hc
+                if (Solver.solve(arrows, w, h).ok) { occ[hc] = true; changed = true } else arrows[i] = a
+            }
+        }
     }
 
     private fun growPaths(

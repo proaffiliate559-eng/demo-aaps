@@ -284,7 +284,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
     <ul><li><b>Hint</b> lights up a good arrow to tap next.</li><li><b>Grid</b> shows grid lines and a guide from each arrow head to the edge.</li><li><b>Settings</b> (the gear) turns sound, vibration and music on or off and lets you restart.</li></ul>
     <h3>Levels</h3>
     <p>Play one level at a time. Finish a level to unlock the next one. Levels get harder as you go: bigger pictures and more arrows. Every level can be solved.</p>
-    <p>Levels 1 to 5 teach the basics. From level 6 boards have 30 or more arrows, and every 5th level from 10 on is a red Danger level with 30% more arrows and longer chains.</p>
+    <p>Levels 1 to 5 teach the basics. From level 6 boards have 22 or more long arrows, and every 5th level from 10 on is a red Danger level with 25% more arrows and longer chains.</p>
   </div>
 </section>
 
@@ -431,30 +431,30 @@ const Engine = (() => {
   function tierOf(n) { return n <= 5 ? 0 : (n <= 300 ? 1 : 2); }
   const TIER_NAMES = ['Easy', 'Hard', 'Expert'];
 
-  // Every 5th level from 10 on is a Danger level: 30% more arrows and deeper chains.
+  // Every 5th level from 10 on is a Danger level: 25% more arrows and deeper chains.
   function isDanger(n) { return n >= 10 && n % 5 === 0; }
 
   function baseCount(n) {
     if (n <= 5) return [3, 4, 5, 6, 8][n - 1];
     const f = (n - 6) / (TOTAL_LEVELS - 6);
-    return roundHalfUp(30 + 100 * Math.pow(f, 0.6));
+    return roundHalfUp(22 + 63 * Math.pow(f, 0.6));
   }
 
   function arrowCount(n) {
     const b = baseCount(n);
-    return isDanger(n) ? Math.min(160, roundHalfUp(b * 1.3)) : b;
+    return isDanger(n) ? Math.min(110, roundHalfUp(b * 1.25)) : b;
   }
 
   function boardSize(n, r) {
     if (n <= 5) return [[3, 4], [4, 4], [4, 5], [5, 5], [5, 6]][n - 1];
-    // About 5.3 board cells per arrow, portrait 0.72 aspect.
-    const area = arrowCount(n) * 5.3;
+    // About 10 board cells per arrow, portrait 0.72 aspect.
+    const area = arrowCount(n) * 10;
     let w = roundHalfUp(Math.sqrt(area * 0.72));
     let h = roundHalfUp(area / w);
     const v = randInt(r, 3) - 1;
     w += v; h += v;
-    w = Math.max(8, Math.min(24, w));
-    h = Math.max(11, Math.min(34, h));
+    w = Math.max(8, Math.min(26, w));
+    h = Math.max(11, Math.min(36, h));
     return [w, h];
   }
 
@@ -575,7 +575,7 @@ const Engine = (() => {
   const chosen = []; // chosen[m - 6] = shape index of level m
   function shapeFits(si, n) {
     const size = boardSize(n, mulberry32(levelSeed(n)));
-    return maskCount(carve(SHAPES[si], size[0], size[1])) >= Math.ceil(arrowCount(n) * 2.6);
+    return maskCount(carve(SHAPES[si], size[0], size[1])) >= Math.ceil(arrowCount(n) * 4.5);
   }
   function shapeIndexFor(n) {
     if (n <= 5) return -1;
@@ -889,8 +889,45 @@ const Engine = (() => {
 
   function targetDepth(n) {
     if (n <= 5) return 2;
-    const d = n <= 300 ? 8 + 8 * (n - 6) / 294 : 16 + 10 * (n - 301) / 1199;
-    return isDanger(n) ? d + 4 : d;
+    const d = n <= 300 ? 7 + 7 * (n - 6) / 294 : 14 + 9 * (n - 301) / 1199;
+    return isDanger(n) ? d + 3 : d;
+  }
+
+  // Grow arrows backwards from the tail into empty picture cells, shortest arrows first,
+  // keeping the board solvable. Makes arrows longer and fills the picture.
+  function extendTails(arrows, W, H, mask, maxLen) {
+    const occ = new Uint8Array(W * H);
+    for (const a of arrows) for (const c of a) occ[c] = 1;
+    let changed = true;
+    for (let pass = 0; pass < maxLen && changed; pass++) {
+      changed = false;
+      const order = arrows.map((_, i) => i).sort((p, q) => arrows[p].length - arrows[q].length || p - q);
+      for (const i of order) {
+        const a = arrows[i];
+        if (a.length >= maxLen) continue;
+        const t = a[0], tx = t % W, ty = Math.floor(t / W);
+        for (let d = 0; d < 4; d++) {
+          const nx = tx + DX[d], ny = ty + DY[d];
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const nc = ny * W + nx;
+          if (!mask[nc] || occ[nc]) continue;
+          const cand = [nc].concat(a);
+          if (!validOrient(cand, W, H)) continue;
+          arrows[i] = cand;
+          if (solve(arrows, W, H).ok) { occ[nc] = 1; changed = true; break; }
+          arrows[i] = a;
+        }
+        if (arrows[i] !== a) continue;
+        // Or push the head one cell further along its own direction.
+        const dh = dirOf(a, W), h = a[a.length - 1];
+        const hx = h % W + DX[dh], hy = Math.floor(h / W) + DY[dh];
+        if (hx < 0 || hy < 0 || hx >= W || hy >= H) continue;
+        const hc = hy * W + hx;
+        if (!mask[hc] || occ[hc]) continue;
+        arrows[i] = a.concat([hc]);
+        if (solve(arrows, W, H).ok) { occ[hc] = 1; changed = true; } else arrows[i] = a;
+      }
+    }
   }
 
   const levelCache = new Map();
@@ -915,6 +952,10 @@ const Engine = (() => {
       built++;
       const d = solve(arrows, W, H).depth;
       if (best === null || Math.abs(d - target) < Math.abs(bestDepth - target)) { best = arrows; bestDepth = d; }
+    }
+    if (best && n > 5) {
+      extendTails(best, W, H, mask, 10);
+      bestDepth = solve(best, W, H).depth;
     }
     const level = {
       n, W, H, tier: tierOf(n), tierName: TIER_NAMES[tierOf(n)], danger: isDanger(n),
@@ -1317,7 +1358,7 @@ function showPreview() {
   $('pvTier').classList.toggle('risk', !!L.danger);
   $('pvCount').textContent = L.arrows.length + ' arrows';
   $('pvText').textContent = L.danger
-    ? 'Danger level: 30% more arrows and longer chains. Plan every move before you tap.'
+    ? 'Danger level: 25% more arrows and longer chains. Plan every move before you tap.'
     : 'Clear every arrow to finish the ' + L.shape + ' picture.';
   $('preview').classList.add('on');
   requestAnimationFrame(() => drawPicture($('pvCanvas'), L));

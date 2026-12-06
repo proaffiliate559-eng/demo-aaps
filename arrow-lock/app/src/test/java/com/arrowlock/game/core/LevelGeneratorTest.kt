@@ -19,7 +19,7 @@ class LevelGeneratorTest {
             if (level.arrows.size != Difficulty.arrowCount(n)) errs.add("wrong count")
             if (Difficulty.baseCount(n) < prevCount) errs.add("base arrow count decreased")
             if (n > 6 && level.shapeName == prevShape) errs.add("same shape as previous level")
-            if (level.width > 24 || level.height > 34) errs.add("board too big")
+            if (level.width > 26 || level.height > 36) errs.add("board too big")
             if (errs.isNotEmpty()) problems.add("Level $n: ${errs.joinToString()}")
             prevCount = Difficulty.baseCount(n)
             prevShape = level.shapeName
@@ -44,12 +44,13 @@ class LevelGeneratorTest {
     @Test
     fun arrowCountsMatchSpec() {
         assertEquals(listOf(3, 4, 5, 6, 8), (1..5).map { Difficulty.arrowCount(it) })
-        assertEquals(30, Difficulty.arrowCount(6))
-        assertEquals(43, Difficulty.arrowCount(10)) // first Danger level
-        assertEquals(33, Difficulty.arrowCount(11))
-        assertEquals(160, Difficulty.arrowCount(1500))
+        assertEquals(22, Difficulty.arrowCount(6))
+        assertEquals(30, Difficulty.arrowCount(10)) // first Danger level
+        assertEquals(24, Difficulty.arrowCount(11))
+        assertEquals(85, Difficulty.arrowCount(1499))
+        assertEquals(106, Difficulty.arrowCount(1500))
         for (n in 2..Difficulty.TOTAL_LEVELS) assertTrue(Difficulty.baseCount(n) >= Difficulty.baseCount(n - 1))
-        for (n in 6..Difficulty.TOTAL_LEVELS) assertTrue(Difficulty.arrowCount(n) >= 30)
+        for (n in 6..Difficulty.TOTAL_LEVELS) assertTrue(Difficulty.arrowCount(n) >= 22)
         assertEquals(listOf(10, 15, 20, 25), (6..25).filter { Difficulty.isDanger(it) })
     }
 

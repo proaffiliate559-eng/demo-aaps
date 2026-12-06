@@ -142,7 +142,7 @@ fun GameScreen(vm: GameViewModel, g: GameSession) {
                     }
                     LevelPicture(g.level, Modifier.padding(top = 14.dp).size(220.dp, 240.dp))
                     Text(
-                        if (g.level.danger) "Danger level: 30% more arrows and longer chains. Plan every move before you tap."
+                        if (g.level.danger) "Danger level: 25% more arrows and longer chains. Plan every move before you tap."
                         else "Clear every arrow to finish the ${g.level.shapeName} picture.",
                         Modifier.padding(vertical = 14.dp), textAlign = TextAlign.Center,
                         fontFamily = DmSans, fontSize = 15.sp, lineHeight = 22.sp, color = AL.Muted,
