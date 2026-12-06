@@ -28,7 +28,9 @@ This folder holds:
 - Sound effects and background music are synthesised in code: there are no audio files.
 - Vibration on taps and crashes.
 - **Android app: banner ads (Google AdMob)** at the bottom of every screen except the splash and
-  win screens, with Google's consent form (UMP) where the law requires it. See "Banner ads" below.
+  win screens, with Google's consent form (UMP) where the law requires it. See "Ads" below.
+- **Rewarded video ads** (opt-in): when the level's hints are used up, watch a video for 1 more hint;
+  in the Out of Hearts dialog, watch a video to keep the board and continue with 1 heart (once per try).
 - Progress is stored on the device only (SharedPreferences in the app, localStorage in the browser).
   No accounts and no analytics of our own. The browser version has no ads and no network use.
 - Respects the system "remove animations" setting.
@@ -174,8 +176,8 @@ minified and resource-shrunk with R8.
 - [ ] **versionCode** goes up by one for every upload; update **versionName** too.
 - [ ] `keystore.properties` exists and the bundle is signed with your upload key (enrol in Play App Signing).
 - [ ] Run `./gradlew testDebugUnitTest` and play a few levels on a real device, with sound, music and vibration.
-- [ ] `admob.properties` holds your real App ID and banner ad unit ID (otherwise release builds show test ads;
-      the build prints a warning).
+- [ ] `admob.properties` holds your real App ID, banner ad unit ID and rewarded ad unit ID (otherwise release
+      builds use test IDs; the build prints a warning for each one missing).
 - [ ] **Privacy policy URL**: Play and AdMob require one. Host the text from the in-app Privacy policy page
       (Profile → Settings → Privacy policy) on a public web page and enter its URL in Play Console.
 - [ ] **Ads**: in Play Console → App content → Ads, answer **Yes, my app contains ads**.
@@ -192,7 +194,9 @@ minified and resource-shrunk with R8.
 - [ ] Store listing: icon (512×512), feature graphic (1024×500), at least 2 phone screenshots, short and full description.
 - [ ] Target API level 36 meets the current Play requirement.
 
-## Banner ads (Google AdMob, Android only)
+## Ads (Google AdMob, Android only)
+
+### Banner
 
 The app shows one anchored adaptive banner at the bottom of the screen (above the tab bar on
 Home, Daily and Profile; below the Hint and Grid buttons in a game, separated by a gap and a line).
@@ -204,15 +208,23 @@ There is no banner on the splash screen or the win screen.
    `com.arrowlock.game` once the app is on Google Play.
 2. **Ad units → Add ad unit → Banner**. Copy the ad unit ID (`ca-app-pub-…/…`).
 3. Copy the App ID from **App settings** (`ca-app-pub-…~…`).
-4. Create `admob.properties` in the project root:
-   ```bash
-   cp admob.properties.example admob.properties
-   ```
-   and paste both IDs. The IDs are not secret, so this file can be committed.
+4. Edit `admob.properties` in the project root (start from `admob.properties.example`) and paste
+   `appId`, `bannerId` and `rewardedId`. The IDs are not secret, so this file is committed.
+   The rewarded unit `ca-app-pub-7896030058246650/8723511160` is already in it; the App ID and
+   banner unit are still to be added.
 
-Without `admob.properties`, Google's sample IDs are used and only test ads appear.
-**Debug builds always use the test banner unit**, so you never click your own live ads
-(that can get an AdMob account suspended). Release builds use your banner ID.
+Any ID missing from `admob.properties` falls back to Google's sample ID (the build prints a
+warning), and those only show test ads. Your real ad units only serve with your real App ID.
+**Debug builds always use the test banner and rewarded units**, so you never click your own live ads
+(that can get an AdMob account suspended). Release builds use your IDs.
+
+### Rewarded video
+
+`AdsManager` keeps one rewarded ad loaded (it retries every minute if none is available) and loads
+the next one after each show. The game never starts a video by itself: the player taps
+**Watch ad: +1 hint** (after tapping the Hint button marked **AD**) or **Watch ad: +1 heart** in
+the Out of Hearts dialog. The reward is given only if the video is watched to the end. The
+heart revive works once per try; Try Again resets it.
 
 ### Consent (GDPR)
 
@@ -223,10 +235,11 @@ When the user is in a region that needs it, **Settings → Ad privacy choices** 
 
 ### Files
 
-- `app/src/main/java/com/arrowlock/game/ads/AdsManager.kt`: consent, SDK start, privacy options.
+- `app/src/main/java/com/arrowlock/game/ads/AdsManager.kt`: consent, SDK start, privacy options, rewarded ads.
+- `app/src/main/java/com/arrowlock/game/game/GameViewModel.kt`: `watchAdForHint`, `watchAdToContinue`.
 - `app/src/main/java/com/arrowlock/game/ads/BannerAd.kt`: the adaptive banner composable.
 - `app/src/main/AndroidManifest.xml`: `INTERNET` permission and the AdMob App ID (`${admobAppId}`).
-- `app/build.gradle.kts`: reads `admob.properties`, sets `BuildConfig.BANNER_AD_UNIT_ID`.
+- `app/build.gradle.kts`: reads `admob.properties`, sets `BuildConfig.BANNER_AD_UNIT_ID` and `REWARDED_AD_UNIT_ID`.
 
 ## Browser version
 

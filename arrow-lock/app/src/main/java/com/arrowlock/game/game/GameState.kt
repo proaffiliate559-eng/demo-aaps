@@ -9,6 +9,21 @@ import com.arrowlock.game.core.Difficulty
 import com.arrowlock.game.core.Level
 import java.time.LocalDate
 
+/**
+ * Rewarded video ads. [isReady] must be Compose state so the UI updates when an ad loads.
+ * [show] plays the ad and calls onReward only if the player watched it to the end.
+ */
+interface RewardedAds {
+    val isReady: Boolean
+    fun show(onReward: () -> Unit)
+}
+
+/** No ads (tests, and before the ads SDK has started). */
+object NoRewardedAds : RewardedAds {
+    override val isReady: Boolean get() = false
+    override fun show(onReward: () -> Unit) = Unit
+}
+
 /** Sound effects the game asks for. */
 interface SoundFx {
     fun tap()
@@ -74,6 +89,10 @@ class GameSession(
     var over by mutableStateOf(false)
     var showPreview by mutableStateOf(false)
     var showLose by mutableStateOf(false)
+    /** The "watch an ad for a hint?" dialog is open. */
+    var showHintAd by mutableStateOf(false)
+    /** The player already used the one ad revive this attempt. */
+    var reviveUsed by mutableStateOf(false)
     var showSheet by mutableStateOf(false)
     var heartShake by mutableIntStateOf(0)
     val anims = mutableStateListOf<BoardAnim>()

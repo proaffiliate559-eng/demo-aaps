@@ -19,9 +19,13 @@ val admobFile = rootProject.file("admob.properties")
 val admob = Properties().apply { if (admobFile.exists()) admobFile.inputStream().use { load(it) } }
 val testAppId = "ca-app-pub-3940256099942544~3347511713"
 val testBannerId = "ca-app-pub-3940256099942544/9214589741"
+val testRewardedId = "ca-app-pub-3940256099942544/5224354917"
 val admobAppId: String = admob.getProperty("appId") ?: testAppId
 val admobBannerId: String = admob.getProperty("bannerId") ?: testBannerId
-if (!admobFile.exists()) logger.warn("admob.properties not found: release builds will show TEST ads only.")
+val admobRewardedId: String = admob.getProperty("rewardedId") ?: testRewardedId
+for (key in listOf("appId", "bannerId", "rewardedId")) {
+    if (admob.getProperty(key) == null) logger.warn("admob.properties has no $key: release builds use Google's test ID for it.")
+}
 
 android {
     namespace = "com.arrowlock.game"
@@ -51,9 +55,11 @@ android {
     buildTypes {
         debug {
             buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$testBannerId\"")
+            buildConfigField("String", "REWARDED_AD_UNIT_ID", "\"$testRewardedId\"")
         }
         release {
             buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$admobBannerId\"")
+            buildConfigField("String", "REWARDED_AD_UNIT_ID", "\"$admobRewardedId\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

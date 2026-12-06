@@ -4,3 +4,5 @@
 appId=ca-app-pub-0000000000000000~0000000000
 # Banner ad unit ID: AdMob > Apps > Ad units. It contains a "/".
 bannerId=ca-app-pub-0000000000000000/0000000000
+# Rewarded ad unit ID (watch a video for a hint or an extra heart).
+rewardedId=ca-app-pub-0000000000000000/0000000000

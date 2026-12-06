@@ -22,6 +22,8 @@ object AL {
     val LogoGold = Color(0xFFFFB703)
     val Cream = Color(0xFFF3F1EA)
     val Danger = Color(0xFFE5383B)
+    /** "AD" badge on the hint button (white text stays readable). */
+    val AdOrange = Color(0xFFD9480F)
 
     val PillTop = Color(0xFF3B8CFF)
     val TabPill = Color(0xFFE3EEFF)

@@ -51,6 +51,9 @@ class GameViewModel(
         private set
     var win by mutableStateOf<WinInfo?>(null)
         private set
+    /** Set by the activity once ads are available; the view model outlives the activity. */
+    var rewardedAds: RewardedAds by mutableStateOf(NoRewardedAds)
+
     var toast by mutableStateOf<String?>(null)
         private set
     var toastId by mutableIntStateOf(0)
@@ -265,7 +268,8 @@ class GameViewModel(
         val g = game ?: return
         if (g.over) return
         if (g.hints <= 0) {
-            showToast("No hints left on this level (${Difficulty.hintsFor(g.number)} per level).")
+            if (rewardedAds.isReady) g.showHintAd = true
+            else showToast("No hints left on this level (${Difficulty.hintsFor(g.number)} per level).")
             return
         }
         val h = Solver.hint(g.level, g.removedArray())
@@ -274,6 +278,48 @@ class GameViewModel(
         g.hintArrow = h
         sound.hint()
         persist()
+    }
+
+    /** The hint button shows an "AD" badge: hints are used up and a rewarded ad is ready. */
+    val hintAdOffer: Boolean
+        get() = game?.let { !it.over && it.hints <= 0 } == true && rewardedAds.isReady
+
+    /** Ad revive in the Out of Hearts dialog: once per attempt, when an ad is ready. */
+    val reviveAdOffer: Boolean
+        get() = game?.let { it.showLose && !it.reviveUsed } == true && rewardedAds.isReady
+
+    fun closeHintAd() { sound.tap(); game?.showHintAd = false }
+
+    /** Plays a rewarded ad; when watched, gives 1 hint and uses it right away. */
+    fun watchAdForHint() {
+        val g = game ?: return
+        g.showHintAd = false
+        if (g.over || g.hints > 0) return
+        if (!rewardedAds.isReady) { showToast(AD_NOT_READY); return }
+        rewardedAds.show {
+            if (game === g && !g.over) {
+                g.hints++
+                useHint()
+            }
+        }
+    }
+
+    /** Plays a rewarded ad; when watched, the board continues with 1 heart. */
+    fun watchAdToContinue() {
+        val g = game ?: return
+        if (!g.showLose || g.reviveUsed) return
+        if (!rewardedAds.isReady) { showToast(AD_NOT_READY); return }
+        rewardedAds.show {
+            if (game === g && g.showLose) {
+                g.reviveUsed = true
+                g.hearts = 1
+                g.hintArrow = -1
+                g.over = false
+                g.showLose = false
+                sound.hint()
+                persist()
+            }
+        }
     }
 
     fun toggleGrid() {
@@ -310,6 +356,8 @@ class GameViewModel(
         g.over = false
         g.showLose = false
         g.showSheet = false
+        g.showHintAd = false
+        g.reviveUsed = false
         persist()
     }
 
@@ -394,6 +442,8 @@ class GameViewModel(
     }
 
     companion object {
+        const val AD_NOT_READY = "No video ad is available right now. Try again in a moment."
+
         fun prettyDate(d: LocalDate): String =
             d.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + d.dayOfMonth
 

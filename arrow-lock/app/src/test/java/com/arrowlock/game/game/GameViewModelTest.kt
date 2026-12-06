@@ -201,4 +201,82 @@ class GameViewModelTest {
         vm.tapBoard(-10f, -10f, 0.85f)
         assertEquals(before, g.left)
     }
+
+    @Test
+    fun rewardedAdGivesAHintWhenHintsRunOut() {
+        val ads = FakeRewardedAds(ready = false)
+        vm.rewardedAds = ads
+        vm.startMain(30); vm.startLevel()
+        vm.useHint()
+        assertEquals(0, vm.game!!.hints)
+        assertFalse(vm.hintAdOffer)
+        vm.useHint() // no ad ready: just the toast
+        assertFalse(vm.game!!.showHintAd)
+        assertEquals("No hints left on this level (1 per level).", vm.toast)
+
+        ads.isReady = true
+        assertTrue(vm.hintAdOffer)
+        vm.useHint() // opens the offer, does not play the ad by itself
+        assertTrue(vm.game!!.showHintAd)
+        assertEquals(0, ads.shows)
+        vm.watchAdForHint()
+        assertEquals(1, ads.shows)
+        assertFalse(vm.game!!.showHintAd)
+        assertEquals(0, vm.game!!.hints) // the earned hint was used at once
+        val h = vm.game!!.hintArrow
+        assertTrue(Solver.laneInfo(vm.game!!.level, vm.game!!.removedArray(), h).free)
+    }
+
+    @Test
+    fun skippedAdGivesNoHint() {
+        val ads = FakeRewardedAds().apply { watchToEnd = false }
+        vm.rewardedAds = ads
+        vm.startMain(30); vm.startLevel()
+        vm.useHint()
+        val shown = vm.game!!.hintArrow
+        vm.useHint()
+        vm.watchAdForHint()
+        assertEquals(1, ads.shows)
+        assertEquals(shown, vm.game!!.hintArrow) // no new hint
+        assertEquals(0, vm.game!!.hints)
+    }
+
+    @Test
+    fun rewardedAdRevivesOncePerTry() {
+        val ads = FakeRewardedAds()
+        vm.rewardedAds = ads
+        vm.startMain(40); vm.startLevel()
+        repeat(3) { vm.tapArrow(blockedArrow()) }
+        assertTrue(vm.game!!.showLose)
+        assertTrue(vm.reviveAdOffer)
+        val removedBefore = vm.game!!.removedArray().count { it }
+        vm.watchAdToContinue()
+        val g = vm.game!!
+        assertFalse(g.showLose)
+        assertFalse(g.over)
+        assertEquals(1, g.hearts)
+        assertEquals(removedBefore, g.removedArray().count { it }) // same board
+        assertEquals(1, repo.board!!.hearts) // saved again
+
+        ads.isReady = true
+        vm.tapArrow(blockedArrow())
+        assertTrue(g.showLose)
+        assertFalse(vm.reviveAdOffer) // only once per try
+        vm.watchAdToContinue()
+        assertTrue(g.showLose)
+        assertEquals(1, ads.shows)
+
+        vm.restart() // a new try can revive again
+        assertFalse(g.reviveUsed)
+    }
+
+    @Test
+    fun noAdsMeansNoOffers() {
+        vm.startMain(40); vm.startLevel()
+        repeat(3) { vm.tapArrow(blockedArrow()) }
+        assertFalse(vm.reviveAdOffer)
+        vm.watchAdToContinue()
+        assertTrue(vm.game!!.showLose)
+        assertEquals(GameViewModel.AD_NOT_READY, vm.toast)
+    }
 }

@@ -225,7 +225,7 @@ fun HeartsRow(hearts: Int, shakeKey: Int, reduced: Boolean) {
         for (x in listOf(-6f, 6f, -4f, 3f, 0f)) shake.animateTo(x, tween(70))
     }
     Row(
-        Modifier.offset(x = shake.value.dp).testTag("hearts").semantics { contentDescription = "$hearts hearts" },
+        Modifier.offset(x = shake.value.dp).testTag("hearts").semantics { contentDescription = if (hearts == 1) "1 heart" else "$hearts hearts" },
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         for (i in 0 until 3) {
@@ -314,7 +314,7 @@ fun BrokenHeart(modifier: Modifier = Modifier) {
 
 /** Round white dock button with an optional blue badge. */
 @Composable
-fun DockButton(icon: ImageVector, label: String, onClick: () -> Unit, active: Boolean = false, badge: Int? = null) {
+fun DockButton(icon: ImageVector, label: String, onClick: () -> Unit, active: Boolean = false, badge: String? = null, badgeColor: Color = AL.Blue) {
     Box(Modifier.size(66.dp), contentAlignment = Alignment.Center) {
         Box(
             Modifier
@@ -331,11 +331,12 @@ fun DockButton(icon: ImageVector, label: String, onClick: () -> Unit, active: Bo
         }
         if (badge != null) {
             Box(
-                Modifier.align(Alignment.TopEnd).size(24.dp).background(Color.White, CircleShape).padding(2.dp)
-                    .background(AL.Blue, CircleShape),
+                Modifier.align(Alignment.TopEnd).defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
+                    .background(Color.White, CircleShape).padding(2.dp)
+                    .background(badgeColor, CircleShape).padding(horizontal = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("$badge", fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
+                Text(badge, fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
             }
         }
     }

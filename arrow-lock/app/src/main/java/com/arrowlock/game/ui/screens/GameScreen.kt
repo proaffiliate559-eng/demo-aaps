@@ -124,7 +124,8 @@ fun GameScreen(vm: GameViewModel, g: GameSession) {
                 Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(34.dp, Alignment.CenterHorizontally),
             ) {
-                DockButton(AlIcons.Bulb, "Hint", vm::useHint, badge = g.hints)
+                if (vm.hintAdOffer) DockButton(AlIcons.Bulb, "Hint", vm::useHint, badge = "AD", badgeColor = AL.AdOrange)
+                else DockButton(AlIcons.Bulb, "Hint", vm::useHint, badge = "${g.hints}")
                 DockButton(AlIcons.Grid, "Grid", vm::toggleGrid, active = vm.settings.grid)
             }
         }
@@ -163,9 +164,34 @@ fun GameScreen(vm: GameViewModel, g: GameSession) {
                         Modifier.padding(vertical = 14.dp), textAlign = TextAlign.Center,
                         fontFamily = DmSans, fontSize = 15.sp, lineHeight = 22.sp, color = AL.Muted,
                     )
+                    if (vm.reviveAdOffer) {
+                        PillButton("Watch ad: +1 heart", vm::watchAdToContinue, tag = "reviveAd")
+                        Text(
+                            "Keep this board and continue with one heart. Once per try.",
+                            Modifier.padding(top = 6.dp, bottom = 10.dp), textAlign = TextAlign.Center,
+                            fontFamily = DmSans, fontSize = 13.sp, color = AL.Muted,
+                        )
+                    }
                     PillButton("Try Again", vm::restart, tag = "tryAgain")
                     Spacer(Modifier.height(6.dp))
                     TextButtonAl("Main", vm::loseToMain)
+                }
+            }
+        }
+
+        // rewarded ad offer for a hint (only opened when an ad is ready)
+        if (g.showHintAd) {
+            Scrim {
+                Card {
+                    Text("Need a hint?", fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = AL.Ink)
+                    Text(
+                        "You have used this level's hint. Watch a short video to get one more.",
+                        Modifier.padding(vertical = 14.dp), textAlign = TextAlign.Center,
+                        fontFamily = DmSans, fontSize = 15.sp, lineHeight = 22.sp, color = AL.Muted,
+                    )
+                    PillButton("Watch ad: +1 hint", vm::watchAdForHint, tag = "hintAd")
+                    Spacer(Modifier.height(6.dp))
+                    TextButtonAl("Not now", vm::closeHintAd)
                 }
             }
         }

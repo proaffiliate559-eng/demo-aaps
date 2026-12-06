@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.arrowlock.game.core.Solver
 import com.arrowlock.game.data.MemoryStore
+import com.arrowlock.game.game.FakeRewardedAds
 import com.arrowlock.game.data.ProgressRepository
 import com.arrowlock.game.game.GameViewModel
 import com.arrowlock.game.game.Screen
@@ -250,5 +251,30 @@ class ScreensTest {
         rule.onNodeWithTag("banner").assertDoesNotExist()
         rule.runOnIdle { vm.go(Screen.SETTINGS) }
         text("Ad privacy choices").assertDoesNotExist()
+    }
+
+    @Test
+    fun rewardedAdForHintAndRevive() {
+        launch()
+        val ads = FakeRewardedAds()
+        rule.runOnIdle { vm.rewardedAds = ads; vm.startMain(60) }
+        rule.onNodeWithTag("start").performClick()
+        rule.onNodeWithTag("Hint").performClick()
+        text("AD").assertIsDisplayed() // badge once the level's hint is used
+        rule.onNodeWithTag("Hint").performClick()
+        text("Need a hint?").assertIsDisplayed()
+        rule.onNodeWithTag("hintAd").performClick()
+        text("Need a hint?").assertDoesNotExist()
+        assertEquals(1, ads.shows)
+
+        ads.isReady = true
+        repeat(3) {
+            rule.runOnIdle { vm.tapArrow(blockedArrow()) }
+            rule.waitForIdle()
+        }
+        rule.waitUntil(5_000) { vm.game?.showLose == true }
+        rule.onNodeWithTag("reviveAd").performClick()
+        text("Out of Hearts").assertDoesNotExist()
+        rule.onNodeWithContentDescription("1 heart").assertExists()
     }
 }
