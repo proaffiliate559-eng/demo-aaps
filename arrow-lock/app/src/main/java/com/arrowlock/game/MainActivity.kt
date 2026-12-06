@@ -8,9 +8,12 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.arrowlock.game.ads.AdsManager
+import com.arrowlock.game.ads.BannerAd
 import com.arrowlock.game.audio.MusicPlayer
 import com.arrowlock.game.audio.SoundManager
 import com.arrowlock.game.data.ProgressRepository
@@ -36,8 +39,9 @@ class MainActivity : ComponentActivity() {
     private val music = MusicPlayer()
     private var started = false
 
-    /** Unit tests run the activity under Robolectric, where streaming audio is not wanted. */
-    private val musicAllowed = Build.FINGERPRINT != "robolectric"
+    /** Unit tests run the activity under Robolectric, where streaming audio and ads are not wanted. */
+    private val underTest = Build.FINGERPRINT == "robolectric"
+    private val musicAllowed = !underTest
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -54,7 +58,19 @@ class MainActivity : ComponentActivity() {
             }
         })
         val reduced = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        setContent { AppRoot(vm, reducedMotion = reduced) }
+        val ads: AdsManager? = if (underTest) null else AdsManager(this)
+        val banner: @Composable () -> Unit = { BannerAd(BuildConfig.BANNER_AD_UNIT_ID) }
+        setContent {
+            val showAds = ads != null && ads.canShowAds
+            val privacyChoices = ads != null && ads.privacyOptionsRequired
+            AppRoot(
+                vm,
+                reducedMotion = reduced,
+                banner = if (showAds) banner else null,
+                onPrivacyChoices = if (privacyChoices) ({ ads?.showPrivacyOptions() }) else null,
+            )
+        }
+        ads?.start()
     }
 
     override fun onStart() {

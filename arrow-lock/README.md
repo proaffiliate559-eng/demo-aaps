@@ -26,9 +26,11 @@ This folder holds:
 - Daily Challenges: a calendar with one Expert level per day, kept separate from main progress.
 - Stars (3 for no crashes, 2 for one, 1 for two), confetti and a sunburst win screen.
 - Sound effects and background music are synthesised in code: there are no audio files.
-- Vibration on taps and crashes. `VIBRATE` is the only permission.
+- Vibration on taps and crashes.
+- **Android app: banner ads (Google AdMob)** at the bottom of every screen except the splash and
+  win screens, with Google's consent form (UMP) where the law requires it. See "Banner ads" below.
 - Progress is stored on the device only (SharedPreferences in the app, localStorage in the browser).
-  No network, no ads, no analytics, no accounts.
+  No accounts and no analytics of our own. The browser version has no ads and no network use.
 - Respects the system "remove animations" setting.
 
 ## Project structure
@@ -42,7 +44,8 @@ arrow-lock/
 │       ├── main/
 │       │   ├── AndroidManifest.xml
 │       │   ├── java/com/arrowlock/game/
-│       │   │   ├── MainActivity.kt          splash API, view model factory, back handling, music lifecycle
+│       │   │   ├── MainActivity.kt          splash API, view model factory, back handling, music lifecycle, ads
+│       │   │   ├── ads/                     AdsManager (consent + SDK start), BannerAd (adaptive banner)
 │       │   │   ├── core/                    pure Kotlin engine (no Android imports)
 │       │   │   │   ├── Model.kt             Level, Dir, Tier, Mulberry32 PRNG
 │       │   │   │   ├── Difficulty.kt        seeds, tiers, arrow counts, board size, daily level
@@ -63,6 +66,7 @@ arrow-lock/
 ├── gradle/libs.versions.toml               dependency versions
 ├── gradlew, gradlew.bat, gradle/wrapper/    Gradle wrapper (Gradle 9.9.3)
 ├── keystore.properties.example
+├── admob.properties.example         template for your AdMob IDs
 ├── licenses/                                SIL Open Font License for Sora and DM Sans
 └── web/
     ├── arrow-drift.html                     browser version (open it directly)
@@ -170,13 +174,59 @@ minified and resource-shrunk with R8.
 - [ ] **versionCode** goes up by one for every upload; update **versionName** too.
 - [ ] `keystore.properties` exists and the bundle is signed with your upload key (enrol in Play App Signing).
 - [ ] Run `./gradlew testDebugUnitTest` and play a few levels on a real device, with sound, music and vibration.
-- [ ] **Privacy policy URL**: Play requires one. Host the text from the in-app Privacy policy page
+- [ ] `admob.properties` holds your real App ID and banner ad unit ID (otherwise release builds show test ads;
+      the build prints a warning).
+- [ ] **Privacy policy URL**: Play and AdMob require one. Host the text from the in-app Privacy policy page
       (Profile → Settings → Privacy policy) on a public web page and enter its URL in Play Console.
-- [ ] **Data safety form**: the app collects no data and shares no data. It has no network access,
-      no ads, no analytics and no accounts. Progress is stored on the device only.
-- [ ] **Content rating** questionnaire (no violence, no user content, no purchases) and **target audience**.
+- [ ] **Ads**: in Play Console → App content → Ads, answer **Yes, my app contains ads**.
+- [ ] **Advertising ID**: in App content → Advertising ID, answer **Yes** and tick **Advertising or marketing**.
+- [ ] **Data safety form**: because of AdMob, declare that the app **collects and shares** *Device or other IDs*
+      (advertising ID) and *App interactions*, and that it may collect *Approximate location* (from the IP
+      address), for **Advertising or marketing**, **Analytics** and **Fraud prevention, security and compliance**.
+      Data is encrypted in transit; users cannot request deletion through the app (they reset the
+      advertising ID in Google settings). Check Google's current guide for the AdMob SDK before you submit:
+      developers.google.com/admob/android/privacy/play-data-disclosure
+- [ ] **Target audience**: the privacy policy says the game is *not directed at children under 13*. If you pick an
+      audience that includes children, you must also follow the Families policy and change the ad settings.
+- [ ] **Content rating** questionnaire (no violence, no user content, no purchases, contains ads).
 - [ ] Store listing: icon (512×512), feature graphic (1024×500), at least 2 phone screenshots, short and full description.
 - [ ] Target API level 36 meets the current Play requirement.
+
+## Banner ads (Google AdMob, Android only)
+
+The app shows one anchored adaptive banner at the bottom of the screen (above the tab bar on
+Home, Daily and Profile; below the Hint and Grid buttons in a game, separated by a gap and a line).
+There is no banner on the splash screen or the win screen.
+
+### Set up your IDs
+
+1. In [AdMob](https://admob.google.com), **Apps → Add app → Android**, and link it to
+   `com.arrowlock.game` once the app is on Google Play.
+2. **Ad units → Add ad unit → Banner**. Copy the ad unit ID (`ca-app-pub-…/…`).
+3. Copy the App ID from **App settings** (`ca-app-pub-…~…`).
+4. Create `admob.properties` in the project root:
+   ```bash
+   cp admob.properties.example admob.properties
+   ```
+   and paste both IDs. The IDs are not secret, so this file can be committed.
+
+Without `admob.properties`, Google's sample IDs are used and only test ads appear.
+**Debug builds always use the test banner unit**, so you never click your own live ads
+(that can get an AdMob account suspended). Release builds use your banner ID.
+
+### Consent (GDPR)
+
+`AdsManager` asks Google's User Messaging Platform for consent at startup. In the EEA, the UK and
+Switzerland it shows Google's consent form, then starts the ads SDK; elsewhere ads start right away.
+For the form to appear you must create a **GDPR message** in AdMob → **Privacy & messaging**.
+When the user is in a region that needs it, **Settings → Ad privacy choices** reopens the form.
+
+### Files
+
+- `app/src/main/java/com/arrowlock/game/ads/AdsManager.kt`: consent, SDK start, privacy options.
+- `app/src/main/java/com/arrowlock/game/ads/BannerAd.kt`: the adaptive banner composable.
+- `app/src/main/AndroidManifest.xml`: `INTERNET` permission and the AdMob App ID (`${admobAppId}`).
+- `app/build.gradle.kts`: reads `admob.properties`, sets `BuildConfig.BANNER_AD_UNIT_ID`.
 
 ## Browser version
 

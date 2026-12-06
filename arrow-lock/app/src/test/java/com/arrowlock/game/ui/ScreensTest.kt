@@ -39,10 +39,18 @@ class ScreensTest {
     private lateinit var repo: ProgressRepository
     private lateinit var vm: GameViewModel
 
-    private fun launch(skipSplash: Boolean = true) {
+    private var privacyChoicesOpened = 0
+
+    private fun launch(skipSplash: Boolean = true, withBanner: Boolean = false) {
         repo = ProgressRepository(MemoryStore())
         vm = GameViewModel(repo, today = { LocalDate.of(2026, 12, 6) }, timing = Timing(0, 0))
-        rule.setContent { AppRoot(vm, reducedMotion = true) }
+        rule.setContent {
+            AppRoot(
+                vm, reducedMotion = true,
+                banner = if (withBanner) ({ androidx.compose.material3.Text("AD BANNER") }) else null,
+                onPrivacyChoices = if (withBanner) ({ privacyChoicesOpened++ }) else null,
+            )
+        }
         if (skipSplash) {
             rule.runOnIdle { vm.finishSplash() }
             rule.waitForIdle()
@@ -110,8 +118,9 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Back").performClick()
 
         text("Privacy policy").performClick()
-        text("Arrow Lock does not ask you for any permissions and does not collect any information about you.").assertIsDisplayed()
+        text("Arrow Lock has no account and keeps your game progress on your device. It shows banner ads from Google AdMob, which uses some device information to show and measure ads.").assertIsDisplayed()
         text("Information we collect").assertExists()
+        text("Ads").assertExists()
         rule.onNodeWithContentDescription("Back").performClick()
         text("Game settings").assertIsDisplayed()
     }
@@ -215,5 +224,31 @@ class ScreensTest {
         text("Play Again").assertIsDisplayed()
         text("1/31").assertExists()
         assertEquals(1, repo.unlocked) // main progress unchanged
+    }
+
+    @Test
+    fun bannerSlotOnScreensButNotOnWin() {
+        launch(withBanner = true)
+        rule.onNodeWithTag("banner").assertExists()
+        text("AD BANNER").assertIsDisplayed()
+        text("New Game").performClick()
+        rule.onNodeWithTag("start").performClick()
+        text("AD BANNER").assertIsDisplayed() // banner below the game board
+        clearBoard()
+        waitFor(Screen.WIN)
+        rule.onNodeWithTag("banner").assertDoesNotExist()
+
+        rule.onNodeWithTag("winNext").performClick()
+        rule.runOnIdle { vm.go(Screen.SETTINGS) }
+        text("Ad privacy choices").performClick()
+        assertEquals(1, privacyChoicesOpened)
+    }
+
+    @Test
+    fun noBannerOrPrivacyChoicesWithoutAds() {
+        launch()
+        rule.onNodeWithTag("banner").assertDoesNotExist()
+        rule.runOnIdle { vm.go(Screen.SETTINGS) }
+        text("Ad privacy choices").assertDoesNotExist()
     }
 }

@@ -12,6 +12,17 @@ val keystoreFile = rootProject.file("keystore.properties")
 val keystore = Properties().apply { if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) } }
 val hasUploadKey = keystoreFile.exists()
 
+// AdMob IDs come from admob.properties (see admob.properties.example; safe to commit).
+// Without it, Google's sample IDs are used, which only ever show test ads.
+// Debug builds always use the test banner unit, so you never click your own live ads.
+val admobFile = rootProject.file("admob.properties")
+val admob = Properties().apply { if (admobFile.exists()) admobFile.inputStream().use { load(it) } }
+val testAppId = "ca-app-pub-3940256099942544~3347511713"
+val testBannerId = "ca-app-pub-3940256099942544/9214589741"
+val admobAppId: String = admob.getProperty("appId") ?: testAppId
+val admobBannerId: String = admob.getProperty("bannerId") ?: testBannerId
+if (!admobFile.exists()) logger.warn("admob.properties not found: release builds will show TEST ads only.")
+
 android {
     namespace = "com.arrowlock.game"
     compileSdk = 36
@@ -23,6 +34,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["admobAppId"] = admobAppId
     }
 
     signingConfigs {
@@ -37,7 +49,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$testBannerId\"")
+        }
         release {
+            buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$admobBannerId\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -52,6 +68,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
@@ -66,16 +83,15 @@ android {
     }
 }
 
-kotlin {
-    jvmToolchain(17)
-}
-
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.play.services.ads)
+    implementation(libs.ump)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)

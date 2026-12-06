@@ -1,0 +1,6 @@
+# Copy to admob.properties and paste your own IDs from the AdMob console.
+# These IDs are not secret (they ship inside the app), so admob.properties can be committed.
+# App ID: AdMob > Apps > App settings. It contains a "~".
+appId=ca-app-pub-0000000000000000~0000000000
+# Banner ad unit ID: AdMob > Apps > Ad units. It contains a "/".
+bannerId=ca-app-pub-0000000000000000/0000000000

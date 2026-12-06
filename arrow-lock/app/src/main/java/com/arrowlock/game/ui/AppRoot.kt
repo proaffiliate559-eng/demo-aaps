@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,25 +61,56 @@ import kotlinx.coroutines.delay
 
 private val TABBED = setOf(Screen.HOME, Screen.DAILY, Screen.PROFILE)
 
-/** The whole app UI: one activity, screens switched by the view model, bottom tabs on Home/Daily/Profile. */
+/** Screens with no banner: the splash and the win celebration. */
+private val NO_BANNER = setOf(Screen.SPLASH, Screen.WIN)
+
+/**
+ * The whole app UI: one activity, screens switched by the view model, bottom tabs on Home/Daily/Profile.
+ *
+ * [banner] draws the ad banner (null = no ads, as in tests). It sits at the bottom of every
+ * screen except the splash and win screens, above the tab bar where there is one.
+ * [onPrivacyChoices] reopens the ad consent form; null hides that Settings row.
+ */
 @Composable
-fun AppRoot(vm: GameViewModel, reducedMotion: Boolean = false) {
+fun AppRoot(
+    vm: GameViewModel,
+    reducedMotion: Boolean = false,
+    banner: (@Composable () -> Unit)? = null,
+    onPrivacyChoices: (() -> Unit)? = null,
+) {
     CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
         ArrowLockTheme {
             Box(Modifier.fillMaxSize().background(Color.White)) {
                 Column(Modifier.fillMaxSize()) {
+                    val showBanner = banner != null && vm.screen !in NO_BANNER
+                    val tabbed = vm.screen in TABBED
                     AnimatedContent(
                         targetState = vm.screen,
-                        modifier = Modifier.weight(1f),
+                        // The banner (or tab bar) below takes care of the navigation bar inset.
+                        modifier = Modifier.weight(1f).then(
+                            if (showBanner) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier,
+                        ),
                         transitionSpec = {
                             val d = if (reducedMotion) 1 else 280
                             (fadeIn(tween(d)) + slideInVertically(tween(d)) { it / 60 }) togetherWith fadeOut(tween(if (reducedMotion) 1 else 120))
                         },
                         label = "screens",
                     ) { screen ->
-                        ScreenContent(vm, screen)
+                        ScreenContent(vm, screen, onPrivacyChoices)
                     }
-                    if (vm.screen in TABBED) TabBar(vm.screen) { vm.go(it) }
+                    if (showBanner && banner != null) {
+                        Column(
+                            Modifier.fillMaxWidth().background(Color.White).then(
+                                if (tabbed) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                            ),
+                        ) {
+                            // A gap and a line keep the ad apart from the game's buttons.
+                            Box(Modifier.fillMaxWidth().height(6.dp))
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(AL.Pale2))
+                            Box(Modifier.testTag("banner")) { banner() }
+                        }
+                    }
+                    if (tabbed) TabBar(vm.screen) { vm.go(it) }
                 }
                 Toast(vm)
             }
@@ -87,7 +119,7 @@ fun AppRoot(vm: GameViewModel, reducedMotion: Boolean = false) {
 }
 
 @Composable
-private fun ScreenContent(vm: GameViewModel, screen: Screen) {
+private fun ScreenContent(vm: GameViewModel, screen: Screen, onPrivacyChoices: (() -> Unit)?) {
     val safe = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
     when (screen) {
         Screen.SPLASH -> SplashScreen(onUnlockSound = { vm.sound.unlock() }, onDone = vm::finishSplash)
@@ -107,6 +139,7 @@ private fun ScreenContent(vm: GameViewModel, screen: Screen) {
                 onConfirmReset = vm::confirmReset,
                 onHowTo = { vm.go(Screen.HOW_TO) },
                 onPrivacy = { vm.go(Screen.PRIVACY) },
+                onPrivacyChoices = onPrivacyChoices,
             )
         }
         Screen.HOW_TO -> Box(safe) { HowToPlayScreen { vm.go(Screen.SETTINGS) } }

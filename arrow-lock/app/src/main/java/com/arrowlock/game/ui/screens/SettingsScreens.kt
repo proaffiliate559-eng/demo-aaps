@@ -46,7 +46,7 @@ import com.arrowlock.game.ui.theme.AL
 import com.arrowlock.game.ui.theme.DmSans
 import com.arrowlock.game.ui.theme.Sora
 
-/** Settings: game settings (switches + reset progress), How to play, Privacy policy. */
+/** Settings: game settings (switches + reset progress), How to play, Privacy policy, ad privacy choices. */
 @Composable
 fun SettingsScreen(
     settings: Settings,
@@ -60,6 +60,7 @@ fun SettingsScreen(
     onConfirmReset: () -> Unit,
     onHowTo: () -> Unit,
     onPrivacy: () -> Unit,
+    onPrivacyChoices: (() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxSize()) {
         TopBar("Settings", onBack)
@@ -104,6 +105,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             NavRow(AlIcons.Bulb, "How to play", onHowTo)
             NavRow(AlIcons.Shield, "Privacy policy", onPrivacy)
+            if (onPrivacyChoices != null) NavRow(AlIcons.Shield, "Ad privacy choices", onPrivacyChoices)
         }
     }
 }
@@ -212,20 +214,22 @@ private fun Diagram(caption: String, color: Color, modifier: Modifier, draw: Dra
 fun PrivacyScreen(onBack: () -> Unit) {
     DocPage("Privacy policy", onBack) {
         Text(
-            "Arrow Lock does not ask you for any permissions and does not collect any information about you.",
+            "Arrow Lock has no account and keeps your game progress on your device. It shows banner ads from Google AdMob, which uses some device information to show and measure ads.",
             Modifier.padding(top = 4.dp).fillMaxWidth().background(Color(0xFFE8F1FF), RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
             fontFamily = DmSans, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 22.sp, color = AL.Deep,
         )
+        H("Ads")
+        P("The game shows banner ads served by Google AdMob. To show, limit and measure ads and to prevent fraud, Google may collect your device's advertising ID, IP address, approximate location derived from it, device and app information, and how you interact with ads. Google handles this data under its own policy: policies.google.com/technologies/partner-sites.")
+        H("Your choices")
+        P("If you are in a region that requires it (such as the EEA, the UK or Switzerland), the game asks for your consent before showing personalised ads. You can change your choice any time in Settings > Ad privacy choices. You can also reset or delete your advertising ID in your device's Google settings.")
         H("Permissions")
-        P("The game asks for no permissions that need your approval. On Android it only uses vibration, which is granted automatically and is used for short haptic feedback. You can turn vibration off in Settings.")
-        H("Information we collect")
-        P("None. There is no account, no sign-in, no ads, no analytics and no tracking.")
+        P("The game uses internet access to load ads and vibration for short haptic feedback. Neither needs your approval. You can turn vibration off in Settings.")
         H("What is saved on your device")
-        P("Your unlocked level, stars, the board you are playing, hints left, daily challenge results and your sound, vibration, music and grid settings. This stays on your device and is removed when you use Reset progress or uninstall the game.")
-        H("Internet")
-        P("The game does not use the internet. Everything works offline.")
+        P("Your unlocked level, stars, the board you are playing, hints left, daily challenge results and your sound, vibration, music and grid settings. This stays on your device, is never sent to us, and is removed when you use Reset progress or uninstall the game.")
+        H("Information we collect")
+        P("We, the developers, do not collect or receive any personal information. There is no account, sign-in or analytics of our own.")
         H("Children")
-        P("Arrow Lock is suitable for all ages and collects no information from anyone, including children.")
+        P("Arrow Lock is not directed at children under 13.")
         H("Changes")
         P("If this policy changes, the new version will be shown here in the game.")
     }
