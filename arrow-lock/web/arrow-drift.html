@@ -279,12 +279,12 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
     <h3>How to play</h3>
     <ol><li>Look at where an arrow points and follow its path to the edge of the board.</li><li>If nothing is in the way, tap it. It slides out along its own path.</li><li>If another arrow is in the way, tapping it causes a crash and costs a heart.</li><li>Clear every arrow to finish the picture.</li></ol>
     <h3>Rules</h3>
-    <ul><li>You have 3 hearts on each level. Three crashes reset the board.</li><li>You get 3 hints on each level.</li><li>Stars = hearts left when you finish.</li><li>Your progress saves automatically on this device.</li></ul>
+    <ul><li>You have 3 hearts on each level. Three crashes reset the board.</li><li>You get 3 hints on levels 1 to 5, then only 1 hint per level.</li><li>Stars = hearts left when you finish.</li><li>Your progress saves automatically on this device.</li></ul>
     <h3>Tools</h3>
     <ul><li><b>Hint</b> lights up a good arrow to tap next.</li><li><b>Grid</b> shows grid lines and a guide from each arrow head to the edge.</li><li><b>Settings</b> (the gear) turns sound, vibration and music on or off and lets you restart.</li></ul>
     <h3>Levels</h3>
     <p>Play one level at a time. Finish a level to unlock the next one. Levels get harder as you go: bigger pictures and more arrows. Every level can be solved.</p>
-    <p>Levels 1 to 5 teach the basics. From level 6 boards have 22 or more long arrows, and every 5th level from 10 on is a red Danger level with 25% more arrows and longer chains.</p>
+    <p>Levels 1 to 5 teach the basics. From level 6 boards have 28 or more long arrows in long chains: most arrows are blocked until others leave. Every 5th level from 10 on is a red Danger level with 30% more arrows.</p>
   </div>
 </section>
 
@@ -431,30 +431,33 @@ const Engine = (() => {
   function tierOf(n) { return n <= 5 ? 0 : (n <= 300 ? 1 : 2); }
   const TIER_NAMES = ['Easy', 'Hard', 'Expert'];
 
-  // Every 5th level from 10 on is a Danger level: 25% more arrows and deeper chains.
+  // Every 5th level from 10 on is a Danger level: 30% more arrows and deeper chains.
   function isDanger(n) { return n >= 10 && n % 5 === 0; }
+
+  // Hints per level: 3 while learning (levels 1-5), then only 1.
+  function hintsFor(n) { return n <= 5 ? 3 : 1; }
 
   function baseCount(n) {
     if (n <= 5) return [3, 4, 5, 6, 8][n - 1];
     const f = (n - 6) / (TOTAL_LEVELS - 6);
-    return roundHalfUp(22 + 63 * Math.pow(f, 0.6));
+    return roundHalfUp(28 + 92 * Math.pow(f, 0.55));
   }
 
   function arrowCount(n) {
     const b = baseCount(n);
-    return isDanger(n) ? Math.min(110, roundHalfUp(b * 1.25)) : b;
+    return isDanger(n) ? Math.min(150, roundHalfUp(b * 1.3)) : b;
   }
 
   function boardSize(n, r) {
     if (n <= 5) return [[3, 4], [4, 4], [4, 5], [5, 5], [5, 6]][n - 1];
-    // About 10 board cells per arrow, portrait 0.72 aspect.
-    const area = arrowCount(n) * 10;
+    // About 8 board cells per arrow, portrait 0.72 aspect.
+    const area = arrowCount(n) * 8;
     let w = roundHalfUp(Math.sqrt(area * 0.72));
     let h = roundHalfUp(area / w);
     const v = randInt(r, 3) - 1;
     w += v; h += v;
-    w = Math.max(8, Math.min(26, w));
-    h = Math.max(11, Math.min(36, h));
+    w = Math.max(8, Math.min(28, w));
+    h = Math.max(11, Math.min(38, h));
     return [w, h];
   }
 
@@ -575,7 +578,7 @@ const Engine = (() => {
   const chosen = []; // chosen[m - 6] = shape index of level m
   function shapeFits(si, n) {
     const size = boardSize(n, mulberry32(levelSeed(n)));
-    return maskCount(carve(SHAPES[si], size[0], size[1])) >= Math.ceil(arrowCount(n) * 4.5);
+    return maskCount(carve(SHAPES[si], size[0], size[1])) >= Math.ceil(arrowCount(n) * 3.8);
   }
   function shapeIndexFor(n) {
     if (n <= 5) return -1;
@@ -889,8 +892,8 @@ const Engine = (() => {
 
   function targetDepth(n) {
     if (n <= 5) return 2;
-    const d = n <= 300 ? 7 + 7 * (n - 6) / 294 : 14 + 9 * (n - 301) / 1199;
-    return isDanger(n) ? d + 3 : d;
+    const d = n <= 300 ? 10 + 12 * (n - 6) / 294 : 22 + 16 * (n - 301) / 1199;
+    return isDanger(n) ? d + 5 : d;
   }
 
   // Grow arrows backwards from the tail into empty picture cells, shortest arrows first,
@@ -930,6 +933,29 @@ const Engine = (() => {
     }
   }
 
+  // Flip arrows around (head becomes tail) when that raises 2 * depth - (arrows free at the start).
+  // Fewer safe moves and longer chains = harder.
+  function harden(arrows, W, H, passes) {
+    const firstWave = (s) => { let f = 0; for (let i = 0; i < s.wave.length; i++) if (s.wave[i] === 1) f++; return f; };
+    let s = solve(arrows, W, H);
+    let f0 = firstWave(s);
+    for (let p = 0; p < passes; p++) {
+      let improved = false;
+      for (let i = 0; i < arrows.length; i++) {
+        const a = arrows[i], rev = reversed(a);
+        if (!validOrient(rev, W, H)) continue;
+        arrows[i] = rev;
+        const s2 = solve(arrows, W, H);
+        if (s2.ok) {
+          const f2 = firstWave(s2);
+          if (2 * s2.depth - f2 > 2 * s.depth - f0) { s = s2; f0 = f2; improved = true; continue; }
+        }
+        arrows[i] = a;
+      }
+      if (!improved) break;
+    }
+  }
+
   const levelCache = new Map();
   function generateLevel(n) {
     if (levelCache.has(n)) return levelCache.get(n);
@@ -954,7 +980,10 @@ const Engine = (() => {
       if (best === null || Math.abs(d - target) < Math.abs(bestDepth - target)) { best = arrows; bestDepth = d; }
     }
     if (best && n > 5) {
-      extendTails(best, W, H, mask, 10);
+      extendTails(best, W, H, mask, 12);
+      harden(best, W, H, 6);
+      extendTails(best, W, H, mask, 12);
+      harden(best, W, H, 6);
       bestDepth = solve(best, W, H).depth;
     }
     const level = {
@@ -1044,7 +1073,7 @@ const Engine = (() => {
   }
 
   return {
-    TOTAL_LEVELS, DX, DY, SHAPES, TIER_NAMES, mulberry32, levelSeed, tierOf, isDanger, baseCount, arrowCount, boardSize,
+    TOTAL_LEVELS, DX, DY, SHAPES, TIER_NAMES, mulberry32, levelSeed, tierOf, isDanger, hintsFor, baseCount, arrowCount, boardSize,
     shapeIndexFor, carve, generateLevel, solve, dirOf, laneInfo, ownerGrid, freeSet, hint, fnv1a,
     dailyLevel, fingerprint, validate, targetDepth,
   };
@@ -1056,6 +1085,8 @@ const Engine = (() => {
 (() => {
 'use strict';
 const E = Engine;
+// Bump when level layouts change, so a board saved by an older version is not resumed.
+const LAYOUT_VERSION = 3;
 const $ = id => document.getElementById(id);
 const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -1299,22 +1330,22 @@ let view = { z: 1, tx: 0, ty: 0 }, geo = { cell: 20, ox: 0, oy: 0, cw: 0, ch: 0,
 function startMain(n) {
   n = Math.max(1, Math.min(E.TOTAL_LEVELS, n));
   S.current = n;
-  const b = S.board && S.board.n === n ? S.board : null;
+  const b = S.board && S.board.n === n && S.board.v === LAYOUT_VERSION ? S.board : null;
   loadGame({ mode: 'main', n, level: E.generateLevel(n), saved: b });
 }
 function startDaily(date) {
   const n = E.dailyLevel(date);
-  const b = S.daily.board && S.daily.board.date === date ? S.daily.board : null;
+  const b = S.daily.board && S.daily.board.date === date && S.daily.board.v === LAYOUT_VERSION ? S.daily.board : null;
   loadGame({ mode: 'daily', date, n, level: E.generateLevel(n), saved: b });
 }
 function loadGame(o) {
   const A = o.level.arrows.length;
   G = { mode: o.mode, date: o.date, n: o.n, level: o.level, removed: new Array(A).fill(false),
-    hearts: 3, hints: 3, crashes: 0, combo: 0, lastRemove: 0, hintIdx: -1, hintT: 0,
+    hearts: 3, hints: E.hintsFor(o.n), crashes: 0, combo: 0, lastRemove: 0, hintIdx: -1, hintT: 0,
     anims: [], ripples: [], flash: {}, over: false, tracks: [] };
   if (o.saved) {
     o.saved.removed.forEach(i => { if (i < A) G.removed[i] = true; });
-    G.hearts = o.saved.hearts; G.hints = o.saved.hints; G.crashes = o.saved.crashes || 0;
+    G.hearts = o.saved.hearts; G.hints = Math.min(o.saved.hints, E.hintsFor(o.n)); G.crashes = o.saved.crashes || 0;
   }
   G.tracks = o.level.arrows.map((_, i) => buildTrack(o.level, i));
   view = { z: 1, tx: 0, ty: 0 };
@@ -1329,7 +1360,7 @@ function loadGame(o) {
 }
 function persist() {
   if (!G) return;
-  const rec = { n: G.n, removed: G.removed.map((r, i) => r ? i : -1).filter(i => i >= 0), hearts: G.hearts, hints: G.hints, crashes: G.crashes };
+  const rec = { v: LAYOUT_VERSION, n: G.n, removed: G.removed.map((r, i) => r ? i : -1).filter(i => i >= 0), hearts: G.hearts, hints: G.hints, crashes: G.crashes };
   if (G.mode === 'daily') { rec.date = G.date; S.daily.board = rec; } else { S.board = rec; S.current = G.n; }
   save();
 }
@@ -1358,7 +1389,7 @@ function showPreview() {
   $('pvTier').classList.toggle('risk', !!L.danger);
   $('pvCount').textContent = L.arrows.length + ' arrows';
   $('pvText').textContent = L.danger
-    ? 'Danger level: 25% more arrows and longer chains. Plan every move before you tap.'
+    ? 'Danger level: 30% more arrows and very long chains. Plan every move before you tap.'
     : 'Clear every arrow to finish the ' + L.shape + ' picture.';
   $('preview').classList.add('on');
   requestAnimationFrame(() => drawPicture($('pvCanvas'), L));
@@ -1372,7 +1403,7 @@ $('resumeBtn').onclick = () => { Sfx.tap(); closeSheet(); };
 $('restartBtn').onclick = () => { Sfx.tap(); closeSheet(); restart(); };
 function restart() {
   const A = G.level.arrows.length;
-  G.removed = new Array(A).fill(false); G.hearts = 3; G.hints = 3; G.crashes = 0; G.combo = 0;
+  G.removed = new Array(A).fill(false); G.hearts = 3; G.hints = E.hintsFor(G.n); G.crashes = 0; G.combo = 0;
   G.anims = []; G.flash = {}; G.hintIdx = -1; G.over = false;
   $('lose').classList.remove('on');
   renderHUD(); persist(); draw();
@@ -1382,7 +1413,7 @@ $('loseMain').onclick = () => { Sfx.tap(); clearSaved(); $('lose').classList.rem
 $('gridBtn').onclick = () => { Sfx.tap(); S.settings.grid = !S.settings.grid; save(); $('gridBtn').classList.toggle('on', S.settings.grid); draw(); };
 $('hintBtn').onclick = () => {
   if (!G || G.over) return;
-  if (G.hints <= 0) { toast('No hints left on this level (3 per level).'); return; }
+  if (G.hints <= 0) { toast('No hints left on this level (' + E.hintsFor(G.n) + ' per level).'); return; }
   const h = E.hint(G.level, G.removed);
   if (h < 0) return;
   G.hints--; G.hintIdx = h; G.hintT = performance.now();

@@ -168,10 +168,10 @@ class ScreensTest {
         launch()
         rule.runOnIdle { vm.startMain(30) }
         rule.onNodeWithTag("start").performClick()
-        repeat(3) { rule.onNodeWithTag("Hint").performClick() }
+        rule.onNodeWithTag("Hint").performClick()
         assertEquals(0, vm.game!!.hints)
         rule.onNodeWithTag("Hint").performClick()
-        text("No hints left on this level (3 per level).").assertIsDisplayed()
+        text("No hints left on this level (1 per level).").assertIsDisplayed()
         rule.onNodeWithTag("Grid").performClick()
         assertTrue(vm.settings.grid)
         rule.onNodeWithContentDescription("Game settings").performClick()

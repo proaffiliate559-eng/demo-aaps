@@ -105,16 +105,19 @@ class GameViewModelTest {
     }
 
     @Test
-    fun threeHintsPerLevelThenToast() {
+    fun threeHintsWhileLearningThenOne() {
+        vm.startMain(3); vm.startLevel()
+        assertEquals(3, vm.game!!.hints)
         vm.startMain(30); vm.startLevel()
-        repeat(3) {
+        assertEquals(1, vm.game!!.hints)
+        repeat(1) {
             vm.useHint()
             val h = vm.game!!.hintArrow
             assertTrue(Solver.laneInfo(vm.game!!.level, vm.game!!.removedArray(), h).free)
         }
         assertEquals(0, vm.game!!.hints)
         vm.useHint()
-        assertEquals("No hints left on this level (3 per level).", vm.toast)
+        assertEquals("No hints left on this level (1 per level).", vm.toast)
     }
 
     @Test

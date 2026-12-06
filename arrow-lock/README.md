@@ -15,12 +15,13 @@ This folder holds:
 
 - 1500 levels made by code, fully deterministic: the same level number always gives the same board, on every device.
 - Three tiers: **Easy** (levels 1–5, the tutorial), **Hard** (6–300) and **Expert** (301–1500).
-  Arrow counts are 3, 4, 5, 6, 8 for levels 1–5, then jump to 22 long arrows at level 6 and grow to 85.
-- **Danger levels**: every 5th level from level 10 on has 25% more arrows (up to 110) and longer
+  Arrow counts are 3, 4, 5, 6, 8 for levels 1–5, then jump to 28 long arrows at level 6 and grow to 120.
+- **Danger levels**: every 5th level from level 10 on has 30% more arrows (up to 150) and longer
   chains of blocked arrows. They show a red Danger badge.
 - 15 picture shapes (heart, star, cat, house, gem, and more). A new shape every level, never the same twice in a row.
 - Every level is checked to be solvable when it is generated.
-- 3 hearts per level, 3 hints per level (a hint shows the arrow that frees the most others).
+- 3 hearts per level. 3 hints per level on levels 1–5, then 1 per level (a hint shows the arrow
+  that frees the most others).
 - Pinch to zoom, drag to pan, "Fit" to reset the view. Optional grid.
 - Daily Challenges: a calendar with one Expert level per day, kept separate from main progress.
 - Stars (3 for no crashes, 2 for one, 1 for two), confetti and a sunburst win screen.
@@ -74,21 +75,22 @@ Levels are not stored. Each one is built from its number every time it is needed
 
 1. **Seed.** `seed = (n * 2654435761) XOR 0x5bd1e995` (32-bit), fed to a mulberry32 random generator.
    The Kotlin and JavaScript versions produce exactly the same numbers.
-2. **Size and count.** Arrow count is 3, 4, 5, 6, 8 for levels 1–5, then `round(22 + 63 * f^0.6)`
+2. **Size and count.** Arrow count is 3, 4, 5, 6, 8 for levels 1–5, then `round(28 + 92 * f^0.55)`
    where `f` runs from 0 to 1 across the remaining levels. Danger levels (every 5th level from 10)
-   get 25% more, capped at 110. The board has about 10 cells per arrow, up to 26×36, and only
-   pictures with at least 4.5 cells per arrow are used.
+   get 30% more, capped at 150. The board has about 8 cells per arrow, up to 28×38, and only
+   pictures with at least 3.8 cells per arrow are used.
 3. **Picture.** A shape is chosen from a shuffled order per block of levels (never the same as the
    previous level, and only shapes big enough for the arrow count). The shape is "carved" out of
    the grid to give the playable cells.
 4. **Arrows.** Random paths are grown to fill every cell of the picture, then each path is given
    a direction. A repair loop flips, splits or removes arrows until the board can be solved, then
    arrows are joined or split until the count is exact. Finally arrows grow into the empty cells
-   left in the picture (shortest first, only while the board stays solvable), so most arrows are
-   5 or more cells long.
+   left in the picture (shortest first, only while the board stays solvable), so arrows average
+   about 5 cells. A hardening pass then flips arrows around whenever that makes the chains
+   longer or leaves fewer arrows free at the start, again only while the board stays solvable.
 5. **Difficulty.** Up to 16 candidate boards are built and the solver measures each one's *depth*
    (how many rounds of "remove every free arrow" it takes to clear it). The candidate closest to the
-   tier's target depth wins. Danger levels aim 3 waves deeper.
+   tier's target depth wins. Danger levels aim 5 waves deeper.
 6. **Check.** Every level is verified: arrows stay inside the picture and never overlap, every
    arrow is a connected path that does not point back into itself, the count is exact, and the
    board is solvable.

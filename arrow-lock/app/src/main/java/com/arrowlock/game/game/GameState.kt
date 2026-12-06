@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.arrowlock.game.core.Difficulty
 import com.arrowlock.game.core.Level
 import java.time.LocalDate
 
@@ -67,7 +68,7 @@ class GameSession(
 ) {
     val removed = mutableStateListOf<Boolean>().apply { repeat(level.arrowCount) { add(false) } }
     var hearts by mutableIntStateOf(3)
-    var hints by mutableIntStateOf(3)
+    var hints by mutableIntStateOf(Difficulty.hintsFor(number))
     var crashes by mutableIntStateOf(0)
     var hintArrow by mutableIntStateOf(-1)
     var over by mutableStateOf(false)

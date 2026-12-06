@@ -31,7 +31,7 @@ object LevelGenerator {
 
     private fun shapeFits(si: Int, n: Int): Boolean {
         val (w, h) = Difficulty.boardSize(n, Mulberry32(Difficulty.levelSeed(n)))
-        return Shapes.count(Shapes.carve(Shapes.ALL[si], w, h)) >= ceil(Difficulty.arrowCount(n) * 4.5)
+        return Shapes.count(Shapes.carve(Shapes.ALL[si], w, h)) >= ceil(Difficulty.arrowCount(n) * 3.8)
     }
 
     /** Shape index for level n (-1 for the tutorial squares). Neighbouring levels never share a shape. */
@@ -87,7 +87,10 @@ object LevelGenerator {
         }
         if (best != null && n > 5) {
             val grown = ArrayList(best)
-            extendTails(grown, w, h, mask, 10)
+            extendTails(grown, w, h, mask, 12)
+            harden(grown, w, h, 6)
+            extendTails(grown, w, h, mask, 12)
+            harden(grown, w, h, 6)
             best = grown
             bestDepth = Solver.solve(grown, w, h).depth
         }
@@ -138,6 +141,32 @@ object LevelGenerator {
                 arrows[i] = a + hc
                 if (Solver.solve(arrows, w, h).ok) { occ[hc] = true; changed = true } else arrows[i] = a
             }
+        }
+    }
+
+    /**
+     * Flips arrows around (head becomes tail) when that raises 2 * depth - (arrows free at the
+     * start). Fewer safe moves and longer chains make the level harder.
+     */
+    private fun harden(arrows: MutableList<IntArray>, w: Int, h: Int, passes: Int) {
+        fun firstWave(s: SolveResult): Int = s.wave.count { it == 1 }
+        var s = Solver.solve(arrows, w, h)
+        var f0 = firstWave(s)
+        for (p in 0 until passes) {
+            var improved = false
+            for (i in arrows.indices) {
+                val a = arrows[i]
+                val rev = a.reversedArray()
+                if (!Solver.validOrient(rev, w, h)) continue
+                arrows[i] = rev
+                val s2 = Solver.solve(arrows, w, h)
+                if (s2.ok) {
+                    val f2 = firstWave(s2)
+                    if (2 * s2.depth - f2 > 2 * s.depth - f0) { s = s2; f0 = f2; improved = true; continue }
+                }
+                arrows[i] = a
+            }
+            if (!improved) break
         }
     }
 

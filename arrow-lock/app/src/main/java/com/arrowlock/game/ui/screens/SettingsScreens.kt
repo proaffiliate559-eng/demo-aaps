@@ -184,7 +184,7 @@ fun HowToPlayScreen(onBack: () -> Unit) {
         Li("4.", "Clear every arrow to finish the picture.")
         H("Rules")
         Li("•", "You have 3 hearts on each level. Three crashes reset the board.")
-        Li("•", "You get 3 hints on each level.")
+        Li("•", "You get 3 hints on levels 1 to 5, then only 1 hint per level.")
         Li("•", "Stars = hearts left when you finish.")
         Li("•", "Your progress saves automatically on this device.")
         H("Tools")
@@ -193,7 +193,7 @@ fun HowToPlayScreen(onBack: () -> Unit) {
         Li("•", " (the gear) turns sound, vibration and music on or off and lets you restart.", "Settings")
         H("Levels")
         P("Play one level at a time. Finish a level to unlock the next one. Levels get harder as you go: bigger pictures and more arrows. Every level can be solved.")
-        P("Levels 1 to 5 teach the basics. From level 6 boards have 22 or more long arrows, and every 5th level from 10 on is a red Danger level with 25% more arrows and longer chains.")
+        P("Levels 1 to 5 teach the basics. From level 6 boards have 28 or more long arrows in long chains: most arrows are blocked until others leave. Every 5th level from 10 on is a red Danger level with 30% more arrows.")
     }
 }
 

@@ -157,7 +157,7 @@ class GameViewModel(
         if (saved != null) {
             saved.removed.forEach { if (it < s.removed.size) s.removed[it] = true }
             s.hearts = saved.hearts.coerceIn(1, 3)
-            s.hints = saved.hints.coerceIn(0, 3)
+            s.hints = saved.hints.coerceIn(0, Difficulty.hintsFor(s.number))
             s.crashes = saved.crashes
         } else {
             s.showPreview = true
@@ -265,7 +265,7 @@ class GameViewModel(
         val g = game ?: return
         if (g.over) return
         if (g.hints <= 0) {
-            showToast("No hints left on this level (3 per level).")
+            showToast("No hints left on this level (${Difficulty.hintsFor(g.number)} per level).")
             return
         }
         val h = Solver.hint(g.level, g.removedArray())
@@ -304,7 +304,7 @@ class GameViewModel(
         val g = game ?: return
         sound.tap()
         for (i in g.removed.indices) g.removed[i] = false
-        g.hearts = 3; g.hints = 3; g.crashes = 0; g.combo = 0
+        g.hearts = 3; g.hints = Difficulty.hintsFor(g.number); g.crashes = 0; g.combo = 0
         g.anims.clear()
         g.hintArrow = -1
         g.over = false
